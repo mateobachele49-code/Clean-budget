@@ -43,6 +43,8 @@ public class CBBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         }
         CBShared.defaults?.set(data, forKey: "summary")
         WidgetCenter.shared.reloadAllTimelines()
+        // Siri connaît les noms de tes catégories (« combien j'ai dépensé en Courses »)
+        if #available(iOS 17.0, *) { CleanBudgetShortcuts.updateAppShortcutParameters() }
         CBWatch.shared.push(data)
         call.resolve()
     }

@@ -34,6 +34,19 @@ let wAccent = LinearGradient(colors: [Color(red: 1, green: 0.62, blue: 0.2), Col
 
 struct WAP: Codable { var cats: [WCat] }
 
+/// Une catégorie avec ce qui a été dépensé ce mois-ci et sa limite.
+struct WLim: Codable, Hashable {
+    var id: String?
+    var n: String
+    var ic: String?
+    var v: String
+    var l: String?
+    var pct: Double?
+    var col: String?
+    var vr: Double?
+    var lr: Double?
+}
+
 /// Ce que tu as choisi d'afficher sur la montre (Réglages › Apple Pay et widgets › Montre).
 struct WCfg: Codable {
     var big: String?
@@ -57,6 +70,8 @@ struct WSum: Codable {
     var ap: WAP?
     var wcfg: WCfg?
     var bg1: String?
+    var catsAll: [WLim]?
+    var warn: Double?
 }
 
 func wMoney(_ v: Double, _ cur: String?) -> String {
@@ -157,6 +172,7 @@ struct CleanBudgetWatchApp: App {
 }
 
 enum WRoute: Hashable {
+    case cats
     case amount
     case cat(Double)
 }
@@ -180,6 +196,23 @@ struct WHome: View {
                         ForEach(order, id: \.self) { k in
                             block(k, s, big: big, show: show)
                         }
+                        if let c = s.catsAll, !c.isEmpty, !s.hide {
+                            NavigationLink(value: WRoute.cats) {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "chart.bar.fill").font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(Color.orange)
+                                        .frame(width: 26, height: 26)
+                                        .background(Circle().fill(Color.orange.opacity(0.18)))
+                                    Text("Mes catégories").font(.system(size: 15, weight: .semibold))
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                                }
+                                .padding(.horizontal, 8).padding(.vertical, 8)
+                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.09)))
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.top, 4)
+                        }
                     } else {
                         Text("🐷").font(.system(size: 40))
                         Text("Ouvre Clean Budget sur ton iPhone pour afficher tes chiffres.")
@@ -199,6 +232,8 @@ struct WHome: View {
             .onAppear { store.refresh() }
             .navigationDestination(for: WRoute.self) { r in
                 switch r {
+                case .cats:
+                    WCatsView(s: store.s)
                 case .amount:
                     WAmount { a in path.append(.cat(a)) }
                 case .cat(let a):
@@ -433,5 +468,53 @@ struct WCats: View {
             }
         }
         .navigationTitle(wMoney(amount, cur))
+    }
+}
+
+
+// MARK: - Catégories et limites
+
+struct WCatsView: View {
+    let s: WSum?
+
+    private func barColor(_ c: WLim) -> Color {
+        guard let p = c.pct else { return wColor(c.col, .orange) }
+        if p >= 1 { return .red }
+        return p >= (s?.warn ?? 0.8) ? .orange : .green
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                let L = (s?.catsAll ?? []).sorted { ($0.pct ?? -1, $0.vr ?? 0) > ($1.pct ?? -1, $1.vr ?? 0) }
+                ForEach(L, id: \.self) { c in
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            Text(c.ic ?? "🏷️").font(.system(size: 14))
+                                .frame(width: 24, height: 24)
+                                .background(Circle().fill(wColor(c.col, .gray).opacity(0.3)))
+                            Text(c.n).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                            Spacer(minLength: 2)
+                            Text(c.v).font(.system(size: 13, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        if let p = c.pct, let l = c.l {
+                            GeometryReader { g in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Color.white.opacity(0.15))
+                                    Capsule().fill(barColor(c)).frame(width: max(5, g.size.width * min(p, 1)))
+                                }
+                            }
+                            .frame(height: 5)
+                            Text(p >= 1 ? "Limite de \(l) dépassée" : "Limite \(l)")
+                                .font(.system(size: 10)).foregroundStyle(p >= 1 ? Color.red : Color.secondary)
+                        }
+                    }
+                    .padding(.horizontal, 9).padding(.vertical, 7)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.09)))
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+        .navigationTitle("Catégories")
     }
 }

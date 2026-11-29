@@ -84,6 +84,35 @@ struct BalanceIntent: AppIntent {
     }
 }
 
+/// « Dis Siri, combien j'ai dépensé en courses dans Clean Budget ? »
+@available(iOS 17.0, *)
+struct CategorySpentIntent: AppIntent {
+    static var title: LocalizedStringResource = "Dépenses d'une catégorie"
+    static var description = IntentDescription("Te dit combien tu as dépensé dans une catégorie ce mois-ci, et ce qu'il te reste sur sa limite.")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Catégorie", requestValueDialog: "Quelle catégorie ?")
+    var category: CBCategory
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let s = CBShared.summary() else {
+            return .result(dialog: "Ouvre Clean Budget une fois pour que je connaisse tes dépenses.")
+        }
+        if s.hide { return .result(dialog: "Tes montants sont masqués dans Clean Budget.") }
+        let all = s.catsAll ?? []
+        let key = CBShared.key(category.name)
+        guard let c = all.first(where: { $0.id == category.id }) ?? all.first(where: { CBShared.key($0.n) == key }) else {
+            return .result(dialog: "\("Je ne trouve pas la catégorie \(category.name).")")
+        }
+        var text = "Tu as dépensé \(c.v) en \(c.n) ce mois-ci."
+        if let l = c.l, let lr = c.lr, let vr = c.vr {
+            let left = lr - vr
+            text += left >= 0 ? " Il te reste \(CBShared.money(left, s.cur)) sur ta limite de \(l)." : " Tu as dépassé ta limite de \(l) de \(CBShared.money(-left, s.cur))."
+        }
+        return .result(dialog: "\(text)")
+    }
+}
+
 @available(iOS 17.0, *)
 struct CleanBudgetShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
@@ -100,5 +129,11 @@ struct CleanBudgetShortcuts: AppShortcutsProvider {
             "Mon solde dans \(.applicationName)",
             "Combien il me reste dans \(.applicationName)"
         ], shortTitle: "Mon solde", systemImageName: "eurosign.circle")
+        AppShortcut(intent: CategorySpentIntent(), phrases: [
+            "Combien j'ai dépensé en \(\.$category) dans \(.applicationName)",
+            "Combien il me reste en \(\.$category) dans \(.applicationName)",
+            "Mes dépenses \(\.$category) dans \(.applicationName)",
+            "Combien j'ai dépensé par catégorie dans \(.applicationName)"
+        ], shortTitle: "Dépenses d'une catégorie", systemImageName: "chart.pie")
     }
 }
