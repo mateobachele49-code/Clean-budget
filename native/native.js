@@ -13,10 +13,11 @@
   window.__cbBridge = !!CB;
 
   /* ---------- Icône de l'app selon la mascotte ---------- */
-  window.__setIcon = async function (pet) {
+  window.__setIcon = async function (pet, sea) {
     if (!ICON) return false;
     try {
-      var cur = (await ICON.getName()).value || null, want = pet && pet !== "pig" ? "AppIcon-" + pet : null;
+      var p = pet || "pig", cur = (await ICON.getName()).value || null,
+          want = sea ? "AppIcon-" + p + "-" + sea : (p !== "pig" ? "AppIcon-" + p : null);   // icône de saison : AppIcon-cat-xmas…
       if (cur === want) return true;
       if (want) await ICON.change({ name: want, suppressNotification: true }); else await ICON.reset({ suppressNotification: true });
       return true;
