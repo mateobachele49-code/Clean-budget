@@ -14,6 +14,7 @@ public class CBBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "takePending", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "icloudStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "icloudSync", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "icloudFile", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "syncRead", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "syncWrite", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "syncWatch", returnType: CAPPluginReturnPromise),
@@ -109,6 +110,35 @@ public class CBBridgePlugin: CAPPlugin, CAPBridgedPlugin {
                         try? fm.removeItem(at: dir.appendingPathComponent(f))
                     }
                 }
+                call.resolve()
+            } catch {
+                call.reject(error.localizedDescription)
+            }
+        }
+    }
+
+    /// Écrit (ou remplace) un fichier binaire dans iCloud Drive › Clean Budget — utilisé pour « Clean Budget.xlsx ».
+    @objc func icloudFile(_ call: CAPPluginCall) {
+        guard let name = call.getString("name"), let b64 = call.getString("data"),
+              !name.contains("/"), !name.hasPrefix("."), name.hasSuffix(".xlsx"),
+              let data = Data(base64Encoded: b64) else {
+            call.reject("arguments invalides")
+            return
+        }
+        DispatchQueue.global(qos: .utility).async {
+            guard let dir = self.icloudDocs() else {
+                call.reject("iCloud indisponible")
+                return
+            }
+            do {
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                let url = dir.appendingPathComponent(name)
+                var err: NSError?
+                var werr: Error?
+                NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: .forReplacing, error: &err) { u in
+                    do { try data.write(to: u, options: .atomic) } catch { werr = error }
+                }
+                if let e = (err as Error?) ?? werr { throw e }
                 call.resolve()
             } catch {
                 call.reject(error.localizedDescription)

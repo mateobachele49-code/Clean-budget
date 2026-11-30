@@ -114,6 +114,8 @@
   if (CB) CB.icloudStatus().then(function (r) {
     window.__icloud = !!(r && r.available);
     if (window.__icloud) {
+      /* fichier Excel « Clean Budget.xlsx » tenu à jour dans iCloud Drive › Clean Budget */
+      if (CB.icloudFile) window.__icloudFile = function (name, b64) { return CB.icloudFile({ name: name, data: b64 }); };
       if (CB.syncWatch) CB.syncWatch().catch(function () {});
       setTimeout(function () { syncNow(); }, 2500);
     }
