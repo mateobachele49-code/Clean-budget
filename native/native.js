@@ -146,6 +146,7 @@
     SY.busy = true;
     var duo = duoOn(), BASE = duo ? "duo-base.json" : "sync-base.json";
     try {
+      SY.conf = null;
       if (SY.bases[BASE] === undefined) {
         try { SY.bases[BASE] = JSON.parse((await FS.readFile({ path: BASE, directory: DIR, encoding: "utf8" })).data); } catch (e) { SY.bases[BASE] = null; }
       }
@@ -162,7 +163,7 @@
       if (!R) M = L;
       else if (duo && SY.adopt) { M = R; } // on vient de rejoindre : on prend le budget commun
       else if (!base0 && !L.tx.length) M = R;          // appareil neuf : il reprend tout
-      else M = cbMerge(L, R, base0 || {});
+      else { CONF = []; M = cbMerge(L, R, base0 || {}); SY.conf = CONF; CONF = null; }
       var jM = JSON.stringify(M), jR = R ? JSON.stringify(R) : "";
       if (jM !== jL && typeof cbSyncApply == "function") {
         var sh2 = document.getElementById("sheet");
@@ -185,44 +186,64 @@
         FS.writeFile({ path: BASE, directory: DIR, data: JSON.stringify(base), encoding: "utf8", recursive: true }).catch(function () {});
       }
       window.__syncAt = Date.now();
+      if (SY.conf && SY.conf.length && typeof cbConflicts == "function") {
+        try { cbConflicts(SY.conf, duo); } catch (e) {}
+      }
+      SY.conf = null;
     } catch (e) {
     } finally {
       SY.busy = false;
       if (SY.again) { SY.again = false; syncSoon(1500); }
     }
   }
-  /* Fusion à trois : L = cet appareil, R = iCloud, B = base commune */
+  /* Fusion à trois : L = cet appareil, R = iCloud, B = base commune
+     Un élément (opération, catégorie, projet…) modifié différemment des deux côtés est un
+     « désaccord » : cet appareil gagne pour l'instant, et l'app te demande quelle version garder. */
+  var CONF = null;                                     // désaccords trouvés pendant la fusion en cours
+  var NOCONF = { trash: 1 };                           // listes où un désaccord n'a pas d'intérêt
   function J(v) { return v === undefined ? "\u0000" : JSON.stringify(v); }
   function isObj(v) { return v && typeof v == "object" && !Array.isArray(v); }
   function idArr(a) { return Array.isArray(a) && a.every(function (x) { return isObj(x) && x.id != null; }); }
-  function mergeVal(l, r, b) {
+  function mergeVal(l, r, b, path, hit) {
+    path = path || [];
     var jl = J(l), jr = J(r), jb = J(b);
     if (jl === jr) return l;
     if (jl === jb) return r;
     if (jr === jb) return l;
-    if (idArr(l) && idArr(r)) return mergeArr(l, r, idArr(b) ? b : []);
+    if (idArr(l) && idArr(r)) return mergeArr(l, r, idArr(b) ? b : [], path);
     if (isObj(l) && isObj(r)) {
       var out = {}, bb = isObj(b) ? b : {}, k;
-      for (k in l) { var v = mergeVal(l[k], r[k], bb[k]); if (v !== undefined) out[k] = v; }
-      for (k in r) if (!(k in l)) { var w = mergeVal(undefined, r[k], bb[k]); if (w !== undefined) out[k] = w; }
+      for (k in l) { var v = mergeVal(l[k], r[k], bb[k], path.concat(k), hit); if (v !== undefined) out[k] = v; }
+      for (k in r) if (!(k in l)) { var w = mergeVal(undefined, r[k], bb[k], path.concat(k), hit); if (w !== undefined) out[k] = w; }
       return out;
     }
+    if (hit) hit.on = true;
     return l;                                          // modifié des deux côtés : cet appareil gagne
   }
-  function mergeArr(l, r, b) {
+  function confAdd(path, kind, l, r) {
+    if (!CONF || NOCONF[path[path.length - 1]]) return;
+    CONF.push({ path: path, id: (l || r).id, kind: kind, l: l === undefined ? null : l, r: r === undefined ? null : r });
+  }
+  function mergeArr(l, r, b, path) {
     var Rm = {}, Bm = {}, Lm = {}, out = [];
     r.forEach(function (x) { Rm[x.id] = x; }); b.forEach(function (x) { Bm[x.id] = x; }); l.forEach(function (x) { Lm[x.id] = x; });
     l.forEach(function (x) {
-      if (x.id in Rm) out.push(mergeVal(x, Rm[x.id], Bm[x.id]));
-      else if (!(x.id in Bm) || J(x) !== J(Bm[x.id])) out.push(x);     // ajouté ici, ou modifié ici après suppression là-bas
+      if (x.id in Rm) {
+        var hit = { on: false }, m = mergeVal(x, Rm[x.id], Bm[x.id], path.concat("#" + x.id), hit);
+        if (hit.on) confAdd(path, "mod", x, Rm[x.id]);     // modifié des deux côtés, pas pareil
+        out.push(m);
+      }
+      else if (!(x.id in Bm)) out.push(x);                                 // ajouté ici
+      else if (J(x) !== J(Bm[x.id])) { out.push(x); confAdd(path, "gone", x, undefined); }   // modifié ici, supprimé là-bas
     });
     r.forEach(function (y) {
       if (y.id in Lm) return;
-      if (!(y.id in Bm) || J(y) !== J(Bm[y.id])) out.push(y);         // ajouté là-bas
+      if (!(y.id in Bm)) out.push(y);                                      // ajouté là-bas
+      else if (J(y) !== J(Bm[y.id])) { out.push(y); confAdd(path, "back", undefined, y); }   // supprimé ici, modifié là-bas
     });
     return out;
   }
-  window.cbMergeTest = mergeVal;
+  window.cbMergeTest = function (l, r, b) { CONF = []; var m = mergeVal(l, r, b); var c = CONF; CONF = null; return { m: m, conf: c }; };
   function cbMerge(L, R, B) { return mergeVal(L, R, B); }
   try { if (CB && CB.addListener) CB.addListener("icloudChanged", function () { syncSoon(800); }); } catch (e) {}
 
