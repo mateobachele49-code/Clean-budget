@@ -1030,7 +1030,7 @@ const FONTS={sys:'-apple-system,system-ui,"SF Pro Text","Segoe UI",sans-serif',r
 const PAL={std:[["#f2f2f7","#ffffff","#e5e5ea"],["#000000","#1c1c1e","#2c2c2e"]],pur:[["#ffffff","#f2f2f6","#e4e4ea"],["#000000","#111114","#222228"]],anth:[["#f2f2f7","#ffffff","#e5e5ea"],["#1c1c1e","#2c2c2e","#3a3a3c"]]};
 const UN={wa:"°",wb:" px",wd:" %",rad:" px",dw:"",fs:" %",bl:" px",tr:" %",glw:" %"};
 const fresh=()=>({v:3,ob:0,glass:1,o:clone(OD),mode:"solo",n:{a:"Moi",b:"Partenaire"},eg:{m:0,t:0},rec:[],pj:[],tx:[],lo:[],wl:[],ev:[],cats:clone(DEF),theme:"auto",acc:"#0a84ff"});
-const VER="9.07";
+const VER="9.08";
 /* stockage : IndexedDB (grand, pour les photos) + copie légère sans photos dans localStorage */
 const IDB=(()=>{let p;return()=>p||(p=new Promise((res,rej)=>{try{const r=indexedDB.open("cleanbudget",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}))})();
 const idbGet=k=>IDB().then(db=>new Promise((res,rej)=>{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}));
@@ -2993,7 +2993,7 @@ Object.assign(I18N_D,{"Patrimoine net":"Net worth","Limite par an (vide = aucune
 /* PDF */
 const lat=t=>String(t).replace(/[\u00a0\u202f]/g," ").replace(/[−–—]/g,"-").replace(/[’‘]/g,"'").replace(/[“”«»]/g,'"').replace(/€/g,"\x80").replace(/[^\x20-\x7e\x80\xa0-\xff]/g,"").replace(/([\\()])/g,"\\$1");
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
-const tw=(t,sz)=>[...lat(t)].reduce((a,ch)=>a+("0123456789\x80".includes(ch)?.556:" ,.".includes(ch)?.278:ch=="-"?.333:ch=="+"?.584:ch=="%"?.889:.52),0)*sz;
+const tw=(t,sz)=>[...lat(t)].reduce((a,ch)=>a+("0123456789\x80".includes(ch)?.556:" ,.".includes(ch)?.278:ch=="-"?.333:ch=="+"?.584:ch=="%"?.889:"ijlI'".includes(ch)?.24:"ftr".includes(ch)?.3:"mwMW".includes(ch)?.85:ch>="A"&&ch<="Z"?.69:.53),0)*sz;
 function pdfNew(){const pg=[];let cs="",Y=800;const K=c=>c.map(v=>(v/255).toFixed(3)).join(" ");
  return {get y(){return Y},set y(v){Y=v},
   t(x,t,sz=10,b=0,c=[20,20,25],al="l"){const w=tw(t,sz),xx=al=="r"?x-w:al=="c"?x-w/2:x;cs+=`BT /F${b?2:1} ${sz} Tf ${K(c)} rg ${xx.toFixed(1)} ${Y.toFixed(1)} Td (${lat(t)}) Tj ET\n`},
@@ -3012,7 +3012,7 @@ function pdfBlob(pg,title){const n=pg.length;pg=pg.map((c,i)=>(i?`BT /F2 9 Tf 0.
  return new Blob([Uint8Array.from(s,ch=>ch.charCodeAt(0))],{type:"application/pdf"})}
 async function report(){
  const T=mtx(mk()),e=sum(T,"e"),r=sum(T,"r"),s=sum(T,"s"),ct=ctot(T),cr=cum("r"),so=cr-cum("e")-cum("s"),duo=S.mode=="duo",AC=rgb(S.acc),P2=pdfNew(),G=[120,120,130],INK=[24,24,30],W=[255,255,255],RED=[220,38,38],ORG=[217,119,6],GRN=[22,163,74],TRK=[236,236,240],TEAL=rgb(SAVC);
- const L=lab().replace(/^./,c=>c.toUpperCase());
+ const L=lab().replace(/^./,c=>c.toUpperCase());P2.need=()=>0;
  P2.r(0,742,595,100,AC);P2.y=806;P2.t(40,"SUIVI MENSUEL",8.5,1,W);P2.y=778;P2.t(40,L,28,1,W);
  P2.y=756;P2.t(40,(who!="all"?S.n[who]:duo?S.n.a+" et "+S.n.b:"Suivi personnel")+"   ·   édité le "+today().split("-").reverse().join("/"),10,0,W);
  [["Revenus",fmt(r),INK,[244,244,247]],["Dépenses",fmt(e),INK,[244,244,247]],["Épargne",fmt(s),INK,[244,244,247]],["Solde restant",fmt(so),so<0?RED:GRN,so<0?[253,236,236]:[228,246,235]]].forEach(([l,v,c,bg],i)=>{const x=40+i*132;P2.rr(x,670,119,58,10,bg);P2.y=708;P2.t(x+12,l,8.5,0,G);P2.y=686;P2.t(x+12,v,14,1,c)});
@@ -3046,12 +3046,23 @@ async function report(){
  sec("Toutes les opérations");
  const ops=[...T].sort((a,b)=>a.d.localeCompare(b.d));
  if(!ops.length){P2.y-=22;P2.t(46,"Aucune opération ce mois-ci.",10,0,G)}
- ops.forEach(x=>{const c=cat(x.c),ty=x.t=="e"?c.n:x.t=="r"?"Revenu":x.t=="x"?"Remboursement":"Épargne",lb=(x.n||ty).slice(0,30);
-  P2.need(26);P2.y-=22;P2.t(46,x.d.slice(8)+"/"+x.d.slice(5,7),9,0,G);P2.t(86,lb,10);
-  const dt=[x.n?ty:"",x.sp?"50/50 "+(x.st?"réglé":"dû"):"",x.pj?pjName(x.pj):"",x.tg&&x.tg.length?x.tg.map(t=>"#"+t).join(" "):"",x.r?"récurrent":"",duo?S.n[pof(x)]:""].filter(Boolean).join("  ·  ");
-  if(dt)P2.t(86+tw(lb,10)+8,dt.slice(0,40),8.5,0,G);
-  P2.t(549,(x.t=="r"?"+":x.t=="x"?"":"-")+fmt(x.a),10,1,x.t=="r"?GRN:INK,"r");line()});
- await out(pdfBlob(P2.pages(),L),"suivi-"+mk()+".pdf")}
+ else{const N=ops.length,NC=N<=6?1:N<=36?2:3,fs=NC==1?9:NC==2?8:7,rh=fs+5,R=Math.ceil(N/NC),gap=16,cw=(509-(NC-1)*gap)/NC,
+   fit=(t,z,w)=>{if(tw(t,z)<=w)return t;while(t.length>1&&tw(t+".",z)>w)t=t.slice(0,-1);return t.trimEnd()+"."};
+  P2.y-=4;const Y0=P2.y;
+  for(let k=0;k<R;k++){if(k%2==0)P2.r(40,Y0-(k+1)*rh+1,515,rh,[248,248,250])}
+  ops.forEach((x,i)=>{const col=Math.floor(i/R),row=i%R,x0=46+col*(cw+gap),c=cat(x.c),ty=x.t=="e"?c.n:x.t=="r"?"Revenu":x.t=="x"?"Remboursement":"Épargne",
+    am=(x.t=="r"?"+":x.t=="x"?"":"-")+fmt(x.a),aw=tw(am,fs),dw=tw("00/00",fs-1)+6;
+   P2.y=Y0-(row+1)*rh+fs*.45;
+   if(x.t=="e")P2.rr(x0-5,P2.y+fs*.2,3,3,1.5,rgb(ccol(c)));
+   P2.t(x0,x.d.slice(8)+"/"+x.d.slice(5,7),fs-1,0,G);
+   const lw=cw-dw-aw-8,lb=fit(x.n||ty,fs,lw);P2.t(x0+dw,lb,fs);
+   if(NC<3){const dt=[x.n?ty:"",duo?S.n[pof(x)]:"",x.sp?"50/50":"",x.pj?pjName(x.pj):""].filter(Boolean).join(" · "),rest=lw-tw(lb,fs)-6;
+    if(dt&&rest>24)P2.t(x0+dw+tw(lb,fs)+6,fit(dt,fs-1.5,rest),fs-1.5,0,G)}
+   P2.t(x0+cw,am,fs,1,x.t=="r"?GRN:INK,"r")});
+  P2.y=Y0-R*rh}
+ const pgc=P2.pages()[0],lo=P2.y-6,k=lo<46?Math.max((842-46)/(842-lo),.3):1;
+ const one=k<1?`${AC.map(v=>(v/255).toFixed(3)).join(" ")} rg 0 ${(842-100*k).toFixed(1)} 595 ${(100*k+1).toFixed(1)} re f\nq ${k.toFixed(4)} 0 0 ${k.toFixed(4)} ${(297.5*(1-k)).toFixed(2)} ${(842*(1-k)).toFixed(2)} cm\n${pgc}Q\n`:pgc;
+ await out(pdfBlob([one],L),"suivi-"+mk()+".pdf")}
 async function reportYear(Y){
  const ms=[...Array(12)].map((_,i)=>Y+"-"+pad(i+1)),D=ms.map(m=>{const X=mtx(m);return [sum(X,"r"),sum(X,"e"),sum(X,"s")]}),tot=[0,1,2].map(i=>D.reduce((a,d)=>a+d[i],0)),so=tot[0]-tot[1]-tot[2],mx=Math.max(...D.flat(),1);
  const AC=rgb(S.acc),P2=pdfNew(),G=[120,120,130],INK=[24,24,30],W=[255,255,255],GRN=[22,163,74],RED=[220,38,38],TEAL=rgb(SAVC),TRK=[236,236,240],cols=[GRN,AC,TEAL];
