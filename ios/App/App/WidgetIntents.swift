@@ -5,9 +5,9 @@ import Foundation
 /// Ouvre l'app directement sur l'ajout d'une dépense (bouton du Centre de contrôle).
 @available(iOS 17.0, *)
 struct OpenAddExpenseIntent: AppIntent {
-    static var title: LocalizedStringResource = "Ouvrir l'ajout d'une dépense"
-    static var description = IntentDescription("Ouvre Clean Budget sur la fiche d'ajout d'une dépense.")
-    static var isDiscoverable: Bool = false
+    static var title: LocalizedStringResource = "Nouvelle dépense"
+    static var description = IntentDescription("Ouvre Clean Budget directement sur la fiche d'ajout d'une dépense (Bouton Action, Centre de contrôle, Raccourcis).")
+    static var isDiscoverable: Bool = true
     static var openAppWhenRun: Bool = true
 
     init() {}

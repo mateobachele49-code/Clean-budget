@@ -116,6 +116,10 @@ struct CategorySpentIntent: AppIntent {
 @available(iOS 17.0, *)
 struct CleanBudgetShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: OpenAddExpenseIntent(), phrases: [
+            "Ouvre la saisie dans \(.applicationName)",
+            "Saisir une dépense dans \(.applicationName)"
+        ], shortTitle: "Nouvelle dépense", systemImageName: "square.and.pencil")
         AppShortcut(intent: AddExpenseIntent(), phrases: [
             "Ajoute une dépense dans \(.applicationName)",
             "Nouvelle dépense dans \(.applicationName)",
