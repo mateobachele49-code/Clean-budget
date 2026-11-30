@@ -84,6 +84,25 @@ struct BalanceIntent: AppIntent {
     }
 }
 
+/// « Dis Siri, résumé de ma semaine dans Clean Budget »
+@available(iOS 17.0, *)
+struct WeekSummaryIntent: AppIntent {
+    static var title: LocalizedStringResource = "Résumé de ma semaine"
+    static var description = IntentDescription("Te dit ce que tu as dépensé cette semaine, ta plus grosse catégorie et ce qu'il te reste.")
+    static var openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let s = CBShared.summary() else {
+            return .result(dialog: "Ouvre Clean Budget une fois pour que je connaisse ta semaine.")
+        }
+        if s.hide {
+            return .result(dialog: "Tes montants sont masqués dans Clean Budget.")
+        }
+        let text = s.wkSay ?? "Cette semaine, tu as dépensé \(s.weekTotal ?? s.dep). Il te reste \(s.solde)."
+        return .result(dialog: "\(text)")
+    }
+}
+
 /// « Dis Siri, combien j'ai dépensé en courses dans Clean Budget ? »
 @available(iOS 17.0, *)
 struct CategorySpentIntent: AppIntent {
@@ -129,6 +148,11 @@ struct CleanBudgetShortcuts: AppShortcutsProvider {
             "Ajoute un revenu dans \(.applicationName)",
             "Nouveau revenu dans \(.applicationName)"
         ], shortTitle: "Ajouter un revenu", systemImageName: "plus.circle")
+        AppShortcut(intent: WeekSummaryIntent(), phrases: [
+            "Résumé de ma semaine dans \(.applicationName)",
+            "Ma semaine dans \(.applicationName)",
+            "Combien j'ai dépensé cette semaine dans \(.applicationName)"
+        ], shortTitle: "Résumé de ma semaine", systemImageName: "calendar")
         AppShortcut(intent: BalanceIntent(), phrases: [
             "Mon solde dans \(.applicationName)",
             "Combien il me reste dans \(.applicationName)"

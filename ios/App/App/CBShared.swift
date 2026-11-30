@@ -105,6 +105,7 @@ enum CBShared {
         var liveS: Double?       // dépensé aujourd'hui
         var live: Bool?          // activité en direct activée
         var wst: String?         // style des widgets : "app" (noir / blanc) ou "pet" (couleurs de la mascotte)
+        var wkSay: String?       // phrase « Résumé de ma semaine » lue par Siri
     }
 
     static let sample = Summary(
