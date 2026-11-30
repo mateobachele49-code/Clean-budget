@@ -989,7 +989,7 @@ body.selm #app .row[data-a=edit]{transition:background .2s}
 #selbar .sba button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:14px;background:var(--ln);color:var(--tx);font-size:19px;min-height:54px}
 #selbar .sba button span{font-size:12px;font-weight:600}
 #selbar .sba button.ko span{color:var(--ko)}
-#selbar .sba button[disabled]{opacity:.4}</style></head><body>
+#selbar .sba button[disabled]{opacity:.4}html.nosc body{position:fixed;left:0;right:0;width:100%;overflow:hidden}html.nosc,html.nosc body{overscroll-behavior:none}#set{overscroll-behavior:contain}#sheet .bd{touch-action:none}</style></head><body>
 <script>
 window.__cbErr=[];window.addEventListener("error",function(e){try{__cbErr.push((e.message||"erreur")+" (ligne "+(e.lineno||"?")+":"+(e.colno||"?")+")")}catch(x){}});
 setTimeout(function(){try{var B=document.body,spl=document.getElementById("spl"),lk=document.getElementById("lk"),app=document.getElementById("app");
@@ -1044,7 +1044,7 @@ const FONTS={sys:'-apple-system,system-ui,"SF Pro Text","Segoe UI",sans-serif',r
 const PAL={std:[["#f2f2f7","#ffffff","#e5e5ea"],["#000000","#1c1c1e","#2c2c2e"]],pur:[["#ffffff","#f2f2f6","#e4e4ea"],["#000000","#111114","#222228"]],anth:[["#f2f2f7","#ffffff","#e5e5ea"],["#1c1c1e","#2c2c2e","#3a3a3c"]]};
 const UN={wa:"°",wb:" px",wd:" %",rad:" px",dw:"",fs:" %",bl:" px",tr:" %",glw:" %"};
 const fresh=()=>({v:3,ob:0,glass:1,o:clone(OD),mode:"solo",n:{a:"Moi",b:"Partenaire"},eg:{m:0,t:0},rec:[],pj:[],tx:[],lo:[],wl:[],ev:[],cats:clone(DEF),theme:"auto",acc:"#0a84ff"});
-const VER="9.13";
+const VER="9.14";
 /* stockage : IndexedDB (grand, pour les photos) + copie légère sans photos dans localStorage */
 const IDB=(()=>{let p;return()=>p||(p=new Promise((res,rej)=>{try{const r=indexedDB.open("cleanbudget",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}))})();
 const idbGet=k=>IDB().then(db=>new Promise((res,rej)=>{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}));
@@ -1909,6 +1909,12 @@ function wlSheet(id){const w=S.wl.find(x=>x.id==id)||{n:"",ic:"🎁",a:""};
  $("#sv").onclick=()=>{const n=$("#wn").value.trim(),a=parseFloat($("#wa").value.replace(",","."))||0;if(!n||!(a>0))return toast("Indique un nom et un prix");const o={n,ic:$("#wi").value.trim()||"🎁",a};if(id)Object.assign(w,o);else S.wl.push({id:uid(),...o,...(duoSep()?{o:curP()}:{})});save();closeSh();render()};
  if(id&&!w.done)$("#wb").onclick=()=>{w.done=1;save();newTx("e");F.a=String(w.a).replace(".",",");F.n=w.n;drawTx();toast("Envie cochée : enregistre la dépense")};
  if(id)$("#rm").onclick=()=>{S.wl=S.wl.filter(x=>x.id!=id);save();closeSh();render()}}
+/* fond figé : quand une fenêtre ou une page de réglages est ouverte, l’écran derrière ne défile plus */
+(()=>{let y=0,lk=false;const chk=()=>{const sh=document.getElementById("sheet"),st=document.getElementById("set"),on=!!((sh&&sh.classList.contains("on"))||(st&&st.classList.contains("on")));const b=document.body;
+  if(on&&!lk){lk=true;y=window.scrollY||0;b.style.top=-y+"px";document.documentElement.classList.add("nosc")}
+  else if(!on&&lk){lk=false;document.documentElement.classList.remove("nosc");b.style.top="";window.scrollTo(0,y)}};
+ const go=()=>{const mo=new MutationObserver(chk);["sheet","set"].forEach(id=>{const e=document.getElementById(id);if(e)mo.observe(e,{attributes:true,attributeFilter:["class"]})});chk()};
+ if(document.readyState=="loading")document.addEventListener("DOMContentLoaded",go);else go()})();
 /* 🔐 catégories secrètes : montants cachés tant que Face ID (ou le code) n'a pas été donné */
 var SECOK=false,SECT=0;
 function secHid(c){return !!(c&&c.sec&&!SECOK)}
