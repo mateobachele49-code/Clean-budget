@@ -1,0 +1,5 @@
+/* Permission texts shown by iOS (English). French is in Info.plist. */
+"NSCameraUsageDescription" = "Clean Budget uses the camera to photograph your receipts and read the amount.";
+"NSFaceIDUsageDescription" = "Clean Budget uses Face ID to protect access to your budget.";
+"NSPhotoLibraryAddUsageDescription" = "Clean Budget saves the images you choose to export to your photos.";
+"NSPhotoLibraryUsageDescription" = "Clean Budget accesses your photos so you can attach a receipt to a transaction or choose a wallpaper.";

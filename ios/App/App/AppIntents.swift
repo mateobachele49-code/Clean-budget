@@ -4,7 +4,7 @@ import Foundation
 private func euros(_ v: Double) -> String {
     let f = NumberFormatter()
     f.numberStyle = .currency
-    f.locale = Locale(identifier: "fr_FR")
+    f.locale = CBShared.locale
     f.currencyCode = "EUR"
     return f.string(from: NSNumber(value: v)) ?? String(format: "%.2f €", v)
 }
@@ -38,9 +38,9 @@ struct AddExpenseIntent: AppIntent {
         if let n = note?.trimmingCharacters(in: .whitespaces), !n.isEmpty { op["n"] = n }
         if let c = category?.trimmingCharacters(in: .whitespaces), !c.isEmpty { op["c"] = c }
         CBShared.addPending(op)
-        var text = "Dépense de \(euros(a))"
+        var text = tr("Dépense de \(euros(a))", "Expense of \(euros(a))")
         if let n = op["n"] as? String { text += " (\(n))" }
-        text += " ajoutée à Clean Budget."
+        text += tr(" ajoutée à Clean Budget.", " added to Clean Budget.")
         return .result(dialog: "\(text)")
     }
 }
@@ -62,7 +62,8 @@ struct AddIncomeIntent: AppIntent {
         var op: [String: Any] = ["t": "r", "a": a, "at": Date().timeIntervalSince1970]
         if let n = note?.trimmingCharacters(in: .whitespaces), !n.isEmpty { op["n"] = n }
         CBShared.addPending(op)
-        return .result(dialog: "\("Revenu de \(euros(a)) ajouté à Clean Budget.")")
+        let text = tr("Revenu de \(euros(a)) ajouté à Clean Budget.", "Income of \(euros(a)) added to Clean Budget.")
+        return .result(dialog: "\(text)")
     }
 }
 
@@ -75,12 +76,13 @@ struct BalanceIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let s = CBShared.summary() else {
-            return .result(dialog: "Ouvre Clean Budget une fois pour que je connaisse ton solde.")
+            return .result(dialog: "\(tr("Ouvre Clean Budget une fois pour que je connaisse ton solde.", "Open Clean Budget once so I can find out your balance."))")
         }
         if s.hide {
-            return .result(dialog: "Tes montants sont masqués dans Clean Budget.")
+            return .result(dialog: "\(tr("Tes montants sont masqués dans Clean Budget.", "Your amounts are hidden in Clean Budget."))")
         }
-        return .result(dialog: "\("Il te reste \(s.solde). Tu as dépensé \(s.dep) en \(s.month).")")
+        let text = tr("Il te reste \(s.solde). Tu as dépensé \(s.dep) en \(s.month).", "You have \(s.solde) left. You’ve spent \(s.dep) in \(s.month).")
+        return .result(dialog: "\(text)")
     }
 }
 
@@ -93,12 +95,12 @@ struct WeekSummaryIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let s = CBShared.summary() else {
-            return .result(dialog: "Ouvre Clean Budget une fois pour que je connaisse ta semaine.")
+            return .result(dialog: "\(tr("Ouvre Clean Budget une fois pour que je connaisse ta semaine.", "Open Clean Budget once so I can find out about your week."))")
         }
         if s.hide {
-            return .result(dialog: "Tes montants sont masqués dans Clean Budget.")
+            return .result(dialog: "\(tr("Tes montants sont masqués dans Clean Budget.", "Your amounts are hidden in Clean Budget."))")
         }
-        let text = s.wkSay ?? "Cette semaine, tu as dépensé \(s.weekTotal ?? s.dep). Il te reste \(s.solde)."
+        let text = s.wkSay ?? tr("Cette semaine, tu as dépensé \(s.weekTotal ?? s.dep). Il te reste \(s.solde).", "This week you’ve spent \(s.weekTotal ?? s.dep). You have \(s.solde) left.")
         return .result(dialog: "\(text)")
     }
 }
@@ -115,18 +117,20 @@ struct CategorySpentIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let s = CBShared.summary() else {
-            return .result(dialog: "Ouvre Clean Budget une fois pour que je connaisse tes dépenses.")
+            return .result(dialog: "\(tr("Ouvre Clean Budget une fois pour que je connaisse tes dépenses.", "Open Clean Budget once so I can find out about your spending."))")
         }
-        if s.hide { return .result(dialog: "Tes montants sont masqués dans Clean Budget.") }
+        if s.hide { return .result(dialog: "\(tr("Tes montants sont masqués dans Clean Budget.", "Your amounts are hidden in Clean Budget."))") }
         let all = s.catsAll ?? []
         let key = CBShared.key(category.name)
         guard let c = all.first(where: { $0.id == category.id }) ?? all.first(where: { CBShared.key($0.n) == key }) else {
-            return .result(dialog: "\("Je ne trouve pas la catégorie \(category.name).")")
+            return .result(dialog: "\(tr("Je ne trouve pas la catégorie \(category.name).", "I can’t find the category \(category.name)."))")
         }
-        var text = "Tu as dépensé \(c.v) en \(c.n) ce mois-ci."
+        var text = tr("Tu as dépensé \(c.v) en \(c.n) ce mois-ci.", "You’ve spent \(c.v) on \(c.n) this month.")
         if let l = c.l, let lr = c.lr, let vr = c.vr {
             let left = lr - vr
-            text += left >= 0 ? " Il te reste \(CBShared.money(left, s.cur)) sur ta limite de \(l)." : " Tu as dépassé ta limite de \(l) de \(CBShared.money(-left, s.cur))."
+            text += left >= 0
+                ? tr(" Il te reste \(CBShared.money(left, s.cur)) sur ta limite de \(l).", " You have \(CBShared.money(left, s.cur)) left of your \(l) limit.")
+                : tr(" Tu as dépassé ta limite de \(l) de \(CBShared.money(-left, s.cur)).", " You’re \(CBShared.money(-left, s.cur)) over your \(l) limit.")
         }
         return .result(dialog: "\(text)")
     }

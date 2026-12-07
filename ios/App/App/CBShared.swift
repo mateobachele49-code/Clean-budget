@@ -1,9 +1,22 @@
 import Foundation
 
+/// Texte dans la langue choisie dans l'app : tr("français", "english").
+/// La langue est écrite par la page dans le groupe partagé ; sans elle, celle de l'iPhone (français, sinon anglais).
+func tr(_ fr: String, _ en: String) -> String { CBShared.en ? en : fr }
+
 /// Données partagées entre l'app, Siri / Raccourcis et les widgets (App Group).
 enum CBShared {
     static let group = "group.com.mateobachele.cleanbudget"
     static var defaults: UserDefaults? { UserDefaults(suiteName: group) }
+
+    /// "fr" ou "en" : la langue de l'app, sinon celle de l'iPhone.
+    static var lang: String {
+        if let l = defaults?.string(forKey: "lang"), l == "fr" || l == "en" { return l }
+        return (Locale.preferredLanguages.first ?? "fr").hasPrefix("fr") ? "fr" : "en"
+    }
+    static var en: Bool { lang == "en" }
+    /// Format des nombres et des dates : « fr_FR » ou « en_GB ».
+    static var locale: Locale { Locale(identifier: en ? "en_GB" : "fr_FR") }
 
     struct Cat: Codable, Hashable {
         var id: String?
@@ -106,40 +119,44 @@ enum CBShared {
         var live: Bool?          // activité en direct activée
         var wst: String?         // style des widgets : "app" (noir / blanc) ou "pet" (couleurs de la mascotte)
         var wkSay: String?       // phrase « Résumé de ma semaine » lue par Siri
+        var lang: String?        // langue de l'app : "fr" ou "en"
     }
 
-    static let sample = Summary(
-        solde: "342,50 €", soldeNeg: false, dep: "518,20 €", sav: "120,00 €",
-        goalPct: 0.6, pet: "🐷", month: "novembre", hide: false, bg1: "#dbe9ff", bg2: "#c3d9ff",
-        goalLabel: "120 € sur 200 €", perDay: "24,00 €", perNote: "jusqu’à la fin du mois", budgetPct: 0.62,
-        cats: [Cat(n: "Courses", ic: "🛒", v: "212 €", l: "250 €", pct: 0.85, col: "#ef4444"),
-               Cat(n: "Restaurants", ic: "🍽️", v: "86 €", l: "120 €", pct: 0.72, col: "#f59e0b"),
-               Cat(n: "Transport", ic: "🚗", v: "64 €", l: "150 €", pct: 0.43, col: "#06b6d4"),
-               Cat(n: "Loisirs", ic: "🎮", v: "40 €", l: nil, pct: nil, col: "#8b5cf6")],
-        watch: Cat(n: "Courses", ic: "🛒", v: "212 €", l: "250 €", pct: 0.85, col: "#ef4444"),
+    /// Exemple affiché dans la galerie des widgets et pendant le chargement.
+    static var sample: Summary {
+        Summary(
+        solde: tr("342,50 €", "€342.50"), soldeNeg: false, dep: tr("518,20 €", "€518.20"), sav: tr("120,00 €", "€120.00"),
+        goalPct: 0.6, pet: "🐷", month: tr("novembre", "November"), hide: false, bg1: "#dbe9ff", bg2: "#c3d9ff",
+        goalLabel: tr("120 € sur 200 €", "€120 of €200"), perDay: tr("24,00 €", "€24.00"), perNote: tr("jusqu’à la fin du mois", "until the end of the month"), budgetPct: 0.62,
+        cats: [Cat(n: tr("Courses", "Groceries"), ic: "🛒", v: tr("212 €", "€212"), l: tr("250 €", "€250"), pct: 0.85, col: "#ef4444"),
+               Cat(n: tr("Restaurants", "Eating out"), ic: "🍽️", v: tr("86 €", "€86"), l: tr("120 €", "€120"), pct: 0.72, col: "#f59e0b"),
+               Cat(n: tr("Transport", "Transport"), ic: "🚗", v: tr("64 €", "€64"), l: tr("150 €", "€150"), pct: 0.43, col: "#06b6d4"),
+               Cat(n: tr("Loisirs", "Leisure"), ic: "🎮", v: tr("40 €", "€40"), l: nil, pct: nil, col: "#8b5cf6")],
+        watch: Cat(n: tr("Courses", "Groceries"), ic: "🛒", v: tr("212 €", "€212"), l: tr("250 €", "€250"), pct: 0.85, col: "#ef4444"),
         curve: [900, 860, 820, 1500, 1420, 1380, 1300, 1240, 1180, 1100, 1020, 960, 900, 860], curveDays: 30,
-        week: [0.4, 0.7, 0.2, 1, 0.5, 0, 0], weekToday: 4, weekTotal: "86,40 €",
+        week: [0.4, 0.7, 0.2, 1, 0.5, 0, 0], weekToday: 4, weekTotal: tr("86,40 €", "€86.40"),
         cal: [0, 1, 2, 0, 3, 1, 0, 2, 4, 1, 0, 2, 1, 3, 2, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1],
-        calFirst: 6, calToday: 16, calMonth: "novembre",
-        upcoming: [Bill(n: "Netflix", a: "13,49 €", w: "Demain"), Bill(n: "Loyer", a: "650,00 €", w: "le 1 déc")],
-        quick: [Quick(n: "Courses", c: "", a: nil, al: "montant ?", ic: "cart.fill", col: "#ef4444"),
-                Quick(n: "Café", c: "", a: 2.5, al: "2,50 €", ic: "cup.and.saucer.fill", col: "#a16207"),
-                Quick(n: "Essence", c: "", a: nil, al: "montant ?", ic: "fuelpump.fill", col: "#06b6d4"),
-                Quick(n: "Resto", c: "", a: nil, al: "montant ?", ic: "fork.knife", col: "#f59e0b")],
+        calFirst: 6, calToday: 16, calMonth: tr("novembre", "November"),
+        upcoming: [Bill(n: "Netflix", a: tr("13,49 €", "€13.49"), w: tr("Demain", "Tomorrow")), Bill(n: tr("Loyer", "Rent"), a: tr("650,00 €", "€650.00"), w: tr("le 1 déc", "1 Dec"))],
+        quick: [Quick(n: tr("Courses", "Groceries"), c: "", a: nil, al: tr("montant ?", "amount?"), ic: "cart.fill", col: "#ef4444"),
+                Quick(n: tr("Café", "Coffee"), c: "", a: 2.5, al: tr("2,50 €", "€2.50"), ic: "cup.and.saucer.fill", col: "#a16207"),
+                Quick(n: tr("Essence", "Petrol"), c: "", a: nil, al: tr("montant ?", "amount?"), ic: "fuelpump.fill", col: "#06b6d4"),
+                Quick(n: tr("Resto", "Dinner"), c: "", a: nil, al: tr("montant ?", "amount?"), ic: "fork.knife", col: "#f59e0b")],
         soldeRaw: 342.5, depRaw: 518.2, cur: "EUR", ap: nil,
-        goalT: GoalT(t: "Objectif d’épargne", v: "340 €", of: "600 €", rest: "260 €", p: 0.57, eta: "Atteint vers mars", rate: "au rythme de 65 € par mois"),
-        recent: [Recent(n: "Carrefour", c: "Courses", ic: "🛒", a: "23,80 €", w: "aujourd’hui", col: "#ef4444"),
-                 Recent(n: "Boulangerie", c: "Restaurants", ic: "🥐", a: "3,20 €", w: "aujourd’hui", col: "#f59e0b"),
-                 Recent(n: "Total", c: "Transport", ic: "⛽️", a: "52,10 €", w: "hier", col: "#06b6d4"),
-                 Recent(n: "Netflix", c: "Abonnements", ic: "📺", a: "13,49 €", w: "hier", col: "#8b5cf6")],
-        cmp: Cmp(d: "−84 €", less: true, prev: "octobre", cur: "434 €", pv: "518 €", cr: 0.84, pr: 1, cm: "novembre"),
-        accts: [Acct(id: "a", n: "Compte courant", v: "1 245 €", raw: 1245, col: "#2563eb"),
-                Acct(id: "b", n: "Livret A", v: "3 400 €", raw: 3400, col: "#f5a524"),
-                Acct(id: "c", n: "Espèces", v: "60 €", raw: 60, col: "#22a06b")],
-        acctTotal: "4 705 €",
-        chal: Chal(tg: "80 €", left: "18 €", p: 0.78, ok: true, msg: "Tu tiens bon, encore 2 jours !"),
-        tip: Tip(t: "Le week-end, tu dépenses 40 % de plus qu’en semaine.", s: "Garde 60 € de côté pour samedi et dimanche."),
-        pay: Pay(d: 6, p: 0.2, paie: true), todaySp: "14 €", catsAll: nil, warn: 0.8)
+        goalT: GoalT(t: tr("Objectif d’épargne", "Savings goal"), v: tr("340 €", "€340"), of: tr("600 €", "€600"), rest: tr("260 €", "€260"), p: 0.57, eta: tr("Atteint vers mars", "Reached around March"), rate: tr("au rythme de 65 € par mois", "at €65 a month")),
+        recent: [Recent(n: "Carrefour", c: tr("Courses", "Groceries"), ic: "🛒", a: tr("23,80 €", "€23.80"), w: tr("aujourd’hui", "today"), col: "#ef4444"),
+                 Recent(n: tr("Boulangerie", "Bakery"), c: tr("Restaurants", "Eating out"), ic: "🥐", a: tr("3,20 €", "€3.20"), w: tr("aujourd’hui", "today"), col: "#f59e0b"),
+                 Recent(n: "Total", c: "Transport", ic: "⛽️", a: tr("52,10 €", "€52.10"), w: tr("hier", "yesterday"), col: "#06b6d4"),
+                 Recent(n: "Netflix", c: tr("Abonnements", "Subscriptions"), ic: "📺", a: tr("13,49 €", "€13.49"), w: tr("hier", "yesterday"), col: "#8b5cf6")],
+        cmp: Cmp(d: tr("−84 €", "−€84"), less: true, prev: tr("octobre", "October"), cur: tr("434 €", "€434"), pv: tr("518 €", "€518"), cr: 0.84, pr: 1, cm: tr("novembre", "November")),
+        accts: [Acct(id: "a", n: tr("Compte courant", "Current account"), v: tr("1 245 €", "€1,245"), raw: 1245, col: "#2563eb"),
+                Acct(id: "b", n: "Livret A", v: tr("3 400 €", "€3,400"), raw: 3400, col: "#f5a524"),
+                Acct(id: "c", n: tr("Espèces", "Cash"), v: tr("60 €", "€60"), raw: 60, col: "#22a06b")],
+        acctTotal: tr("4 705 €", "€4,705"),
+        chal: Chal(tg: tr("80 €", "€80"), left: tr("18 €", "€18"), p: 0.78, ok: true, msg: tr("Tu tiens bon, encore 2 jours !", "You’re doing great, 2 more days!")),
+        tip: Tip(t: tr("Le week-end, tu dépenses 40 % de plus qu’en semaine.", "At weekends you spend 40% more than on weekdays."), s: tr("Garde 60 € de côté pour samedi et dimanche.", "Set aside €60 for Saturday and Sunday.")),
+        pay: Pay(d: 6, p: 0.2, paie: true), todaySp: tr("14 €", "€14"), catsAll: nil, warn: 0.8)
+    }
 
     static func save(_ s: Summary) {
         if let d = try? JSONEncoder().encode(s) { defaults?.set(d, forKey: "summary") }
@@ -148,7 +165,7 @@ enum CBShared {
     static func money(_ v: Double, _ cur: String?) -> String {
         let f = NumberFormatter()
         f.numberStyle = .currency
-        f.locale = Locale(identifier: "fr_FR")
+        f.locale = locale
         f.currencyCode = cur ?? "EUR"
         f.maximumFractionDigits = 2
         return f.string(from: NSNumber(value: v)) ?? String(format: "%.2f €", v)

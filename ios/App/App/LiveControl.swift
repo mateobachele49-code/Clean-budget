@@ -10,9 +10,9 @@ enum CBLive {
         let sp = sp0 + extraSpent
         let left = b - sp
         return CBLiveAttributes.ContentState(
-            left: CBShared.money(max(left, 0), s.cur).replacingOccurrences(of: ",00", with: ""),
-            day: CBShared.money(b, s.cur).replacingOccurrences(of: ",00", with: ""),
-            spent: CBShared.money(sp, s.cur).replacingOccurrences(of: ",00", with: ""),
+            left: CBShared.money(max(left, 0), s.cur).replacingOccurrences(of: ",00", with: "").replacingOccurrences(of: ".00", with: ""),
+            day: CBShared.money(b, s.cur).replacingOccurrences(of: ",00", with: "").replacingOccurrences(of: ".00", with: ""),
+            spent: CBShared.money(sp, s.cur).replacingOccurrences(of: ",00", with: "").replacingOccurrences(of: ".00", with: ""),
             solde: s.solde,
             pct: b > 0 ? min(sp / b, 1) : (sp > 0 ? 1 : 0),
             over: left < 0,

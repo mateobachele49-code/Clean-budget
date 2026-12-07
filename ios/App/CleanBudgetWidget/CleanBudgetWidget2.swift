@@ -50,21 +50,21 @@ struct CBPetLargeView: View {
             HStack {
                 Text(s.month.capitalized).font(.system(size: 14, weight: .bold)).foregroundColor(soft)
                 Spacer()
-                Text("Épargné \(money(s, s.sav))").font(.system(size: 12, weight: .semibold)).foregroundColor(soft)
+                Text(tr("Épargné \(money(s, s.sav))", "Saved \(money(s, s.sav))")).font(.system(size: 12, weight: .semibold)).foregroundColor(soft)
             }
             CBPetImage(e: e).frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack(alignment: .firstTextBaseline) {
-                Text("Il te reste").font(.system(size: 13)).foregroundColor(soft)
+                Text(tr("Il te reste", "Left to spend")).font(.system(size: 13)).foregroundColor(soft)
                 Spacer()
                 Text(money(s, s.solde)).font(.system(size: 30, weight: .bold, design: .rounded))
                     .foregroundColor(s.soldeNeg && !s.hide ? red : ink).lineLimit(1).minimumScaleFactor(0.5)
             }
             if let p = s.goalPct {
                 CBBar(pct: p, gold: true, height: 10)
-                Text(s.hide ? "Objectif d’épargne : \(pctText(p))" : "Objectif d’épargne : \(s.goalLabel ?? "") · \(pctText(p))")
+                Text(s.hide ? tr("Objectif d’épargne : \(pctText(p))", "Savings goal: \(pctText(p))") : tr("Objectif d’épargne : \(s.goalLabel ?? "") · \(pctText(p))", "Savings goal: \(s.goalLabel ?? "") · \(pctText(p))"))
                     .font(.system(size: 12)).foregroundColor(soft).frame(maxWidth: .infinity, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
             } else if let pd = s.perDay {
-                Text("Tu peux dépenser \(short(money(s, pd))) par jour").font(.system(size: 12)).foregroundColor(soft)
+                Text(tr("Tu peux dépenser \(short(money(s, pd))) par jour", "You can spend \(short(money(s, pd))) a day")).font(.system(size: 12)).foregroundColor(soft)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -86,7 +86,7 @@ struct CBGoalView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(g.t).font(.system(size: 12, weight: .bold)).foregroundColor(soft)
                         Text(short(money(s, g.v))).font(.system(size: 26, weight: .bold, design: .rounded)).foregroundColor(ink).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(s.hide ? "de ton objectif" : "sur \(short(g.of)) · encore \(short(g.rest))").font(.system(size: 12)).foregroundColor(soft).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(s.hide ? tr("de ton objectif", "of your goal") : tr("sur \(short(g.of)) · encore \(short(g.rest))", "of \(short(g.of)) · \(short(g.rest)) to go")).font(.system(size: 12)).foregroundColor(soft).lineLimit(1).minimumScaleFactor(0.7)
                         if !g.eta.isEmpty {
                             Text(g.eta).font(.system(size: 12, weight: .semibold)).foregroundColor(ink).padding(.top, 3).lineLimit(1).minimumScaleFactor(0.7)
                         }
@@ -102,12 +102,12 @@ struct CBGoalView: View {
                     Text(g.t).font(.system(size: 12, weight: .bold)).foregroundColor(soft)
                         .frame(maxWidth: .infinity, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
                     CBRing(p: g.p, label: pctText(g.p)).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    Text(s.hide ? "•••" : "\(short(g.v)) sur \(short(g.of))").font(.system(size: 11)).foregroundColor(soft).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(s.hide ? "•••" : tr("\(short(g.v)) sur \(short(g.of))", "\(short(g.v)) of \(short(g.of))")).font(.system(size: 11)).foregroundColor(soft).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .widgetURL(URL(string: "cleanbudget://open"))
             }
         } else {
-            CBHint(text: "Fixe un objectif d’épargne dans l’app pour le suivre ici")
+            CBHint(text: tr("Fixe un objectif d’épargne dans l’app pour le suivre ici", "Set a savings goal in the app to track it here"))
         }
     }
 }
@@ -132,7 +132,7 @@ struct CBRecentView: View {
         let list = Array((s.recent ?? []).prefix(4))
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Dernières dépenses").font(.system(size: 13, weight: .bold)).foregroundColor(soft)
+                Text(tr("Dernières dépenses", "Recent spending")).font(.system(size: 13, weight: .bold)).foregroundColor(soft)
                 Spacer()
                 Link(destination: URL(string: "cleanbudget://add")!) {
                     Image(systemName: "plus").font(.system(size: 13, weight: .bold)).foregroundColor(.white)
@@ -140,7 +140,7 @@ struct CBRecentView: View {
                 }
             }
             if list.isEmpty {
-                CBHint(text: "Aucune dépense pour l’instant")
+                CBHint(text: tr("Aucune dépense pour l’instant", "No spending yet"))
             } else {
                 ForEach(list, id: \.self) { r in
                     HStack(spacing: 6) {
@@ -178,10 +178,10 @@ struct CBCompareView: View {
         if let c = s.cmp {
             let col = c.less ? Color.green : red
             VStack(alignment: .leading, spacing: 4) {
-                Text("Ce mois-ci").font(.system(size: 12, weight: .semibold)).foregroundColor(soft)
+                Text(tr("Ce mois-ci", "This month")).font(.system(size: 12, weight: .semibold)).foregroundColor(soft)
                 Spacer(minLength: 0)
                 Text(s.hide ? "•••" : short(c.d)).font(.system(size: 26, weight: .bold, design: .rounded)).foregroundColor(col).lineLimit(1).minimumScaleFactor(0.5)
-                Text(c.less ? "de moins qu’en \(c.prev)" : "de plus qu’en \(c.prev)").font(.system(size: 11)).foregroundColor(soft).lineLimit(1).minimumScaleFactor(0.7)
+                Text(c.less ? tr("de moins qu’en \(c.prev)", "less than in \(c.prev)") : tr("de plus qu’en \(c.prev)", "more than in \(c.prev)")).font(.system(size: 11)).foregroundColor(soft).lineLimit(1).minimumScaleFactor(0.7)
                 GeometryReader { g in
                     HStack(alignment: .bottom, spacing: 10) {
                         VStack(spacing: 2) {
@@ -201,7 +201,7 @@ struct CBCompareView: View {
             }
             .widgetURL(URL(string: "cleanbudget://open"))
         } else {
-            CBHint(text: "Disponible après un mois de dépenses")
+            CBHint(text: tr("Disponible après un mois de dépenses", "Available after a month of spending"))
         }
     }
 }
@@ -225,12 +225,12 @@ struct CBAccountsView: View {
         let s = e.s
         let list = Array((s.accts ?? []).prefix(4))
         if list.isEmpty {
-            CBHint(text: "Active « Comptes » dans les réglages de l’app pour voir chaque compte ici")
+            CBHint(text: tr("Active « Comptes » dans les réglages de l’app pour voir chaque compte ici", "Turn on “Accounts” in the app’s settings to see each account here"))
         } else {
             let tot = max(list.reduce(0) { $0 + max($1.raw, 0) }, 1)
             VStack(alignment: .leading, spacing: 7) {
                 HStack {
-                    Text("Mes comptes").font(.system(size: 13, weight: .bold)).foregroundColor(soft)
+                    Text(tr("Mes comptes", "My accounts")).font(.system(size: 13, weight: .bold)).foregroundColor(soft)
                     Spacer()
                     Text(money(s, s.acctTotal ?? "")).font(.system(size: 13, weight: .heavy, design: .rounded)).foregroundColor(ink)
                 }
@@ -277,12 +277,12 @@ struct CBChallengeView: View {
         let s = e.s
         if let c = s.chal {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Défi · \(short(money(s, c.tg))) cette semaine").font(.system(size: 12, weight: .bold))
+                Text(tr("Défi · \(short(money(s, c.tg))) cette semaine", "Challenge · \(short(money(s, c.tg))) this week")).font(.system(size: 12, weight: .bold))
                     .foregroundColor(soft).lineLimit(1).minimumScaleFactor(0.7)
                 HStack(spacing: 6) {
                     CBPetImage(e: e).frame(width: 58, height: 48)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(c.ok ? "Plus que" : "Dépassé").font(.system(size: 11)).foregroundColor(soft)
+                        Text(c.ok ? tr("Plus que", "Left") : tr("Dépassé", "Over budget")).font(.system(size: 11)).foregroundColor(soft)
                         Text(c.ok ? short(money(s, c.left)) : "😬").font(.system(size: 24, weight: .bold, design: .rounded))
                             .foregroundColor(ink).lineLimit(1).minimumScaleFactor(0.5)
                     }
@@ -294,7 +294,7 @@ struct CBChallengeView: View {
             }
             .widgetURL(URL(string: "cleanbudget://open"))
         } else {
-            CBHint(text: "Ton premier défi arrive après quelques semaines de dépenses")
+            CBHint(text: tr("Ton premier défi arrive après quelques semaines de dépenses", "Your first challenge arrives after a few weeks of tracking"))
         }
     }
 }
@@ -323,8 +323,8 @@ struct CBTipView: View {
                 }
                 .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Conseil du jour").font(.system(size: 12, weight: .bold)).foregroundColor(soft)
-                    Text(e.s.hide ? "Ouvre l’app pour voir ton conseil" : t.t).font(.system(size: 15, weight: .bold)).foregroundColor(ink)
+                    Text(tr("Conseil du jour", "Tip of the day")).font(.system(size: 12, weight: .bold)).foregroundColor(soft)
+                    Text(e.s.hide ? tr("Ouvre l’app pour voir ton conseil", "Open the app to see your tip") : t.t).font(.system(size: 15, weight: .bold)).foregroundColor(ink)
                         .lineLimit(3).minimumScaleFactor(0.75)
                     if !e.s.hide {
                         Text(t.s).font(.system(size: 12)).foregroundColor(soft).lineLimit(3).minimumScaleFactor(0.8)
@@ -335,7 +335,7 @@ struct CBTipView: View {
             .frame(maxHeight: .infinity, alignment: .top)
             .widgetURL(URL(string: "cleanbudget://open"))
         } else {
-            CBHint(text: "Ajoute quelques dépenses pour recevoir des conseils")
+            CBHint(text: tr("Ajoute quelques dépenses pour recevoir des conseils", "Add a few expenses to get tips"))
         }
     }
 }
@@ -359,11 +359,11 @@ struct CBPayView: View {
     var body: some View {
         let p = e.s.pay
         let paie = p?.paie ?? false
-        let what = paie ? "paie" : "fin du mois"
+        let what = paie ? tr("paie", "payday") : tr("fin du mois", "month end")
         let days = p?.d ?? 0
         let plural = days > 1 ? "s" : ""
-        let title: String = p == nil ? "En attente de ta paie" : (paie ? "Paie dans \(days) jour\(plural)" : "Fin du mois dans \(days) jour\(plural)")
-        let ring: String = p == nil ? "…" : "\(days) j"
+        let title: String = p == nil ? tr("En attente de ta paie", "Waiting for payday") : (paie ? tr("Paie dans \(days) jour\(plural)", "Payday in \(days) day\(plural)") : tr("Fin du mois dans \(days) jour\(plural)", "End of month in \(days) day\(plural)"))
+        let ring: String = p == nil ? "…" : tr("\(days) j", "\(days)d")
         switch family {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
@@ -371,7 +371,7 @@ struct CBPayView: View {
                     .font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                 Gauge(value: p?.p ?? 0) { Text(what) }
                     .gaugeStyle(.accessoryLinearCapacity).widgetAccentable()
-                Text("\(short(money(e.s, e.s.perDay ?? "—"))) par jour d’ici là").font(.caption2).opacity(0.8).lineLimit(1)
+                Text(tr("\(short(money(e.s, e.s.perDay ?? "—"))) par jour d’ici là", "\(short(money(e.s, e.s.perDay ?? "—"))) a day until then")).font(.caption2).opacity(0.8).lineLimit(1)
             }
         default:
             Gauge(value: p?.p ?? 0) {
@@ -402,15 +402,15 @@ struct CBTodayView: View {
     @Environment(\.widgetFamily) var family
     let e: CBEntry
     var body: some View {
-        let v = short(money(e.s, e.s.todaySp ?? "0 €"))
+        let v = short(money(e.s, e.s.todaySp ?? tr("0 €", "€0")))
         switch family {
         case .accessoryInline:
-            Text("Aujourd’hui : \(v) dépensés")
+            Text(tr("Aujourd’hui : \(v) dépensés", "Today: \(v) spent"))
         default:
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
-                    Text("aujourd’hui").font(.system(size: 8))
+                    Text(tr("aujourd’hui", "today")).font(.system(size: 8))
                     Text(v).font(.system(size: 15, weight: .bold, design: .rounded)).minimumScaleFactor(0.5).lineLimit(1)
                 }
                 .padding(4)
@@ -466,7 +466,7 @@ struct CBCatPickView: View {
         let c = all.first(where: { $0.id != nil && $0.id == en.pick }) ?? s.watch ?? all.first
         if let c = c {
             let p = min(c.pct ?? 0, 1)
-            let detail = s.hide ? "•••" : short(c.v) + (c.l.map { " sur " + short($0) } ?? " ce mois-ci")
+            let detail = s.hide ? "•••" : short(c.v) + (c.l.map { tr(" sur ", " of ") + short($0) } ?? tr(" ce mois-ci", " this month"))
             switch family {
             case .accessoryCircular:
                 if c.pct != nil {
@@ -502,13 +502,13 @@ struct CBCatPickView: View {
                     Spacer(minLength: 0)
                     Text(s.hide ? "•••" : short(c.v)).font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundColor((c.pct ?? 0) >= 1 && !s.hide ? red : ink).lineLimit(1).minimumScaleFactor(0.5)
-                    Text(c.l != nil ? (s.hide ? "de ton plafond" : "sur \(short(c.l!))") : "pas de plafond").font(.system(size: 11)).foregroundColor(soft)
+                    Text(c.l != nil ? (s.hide ? tr("de ton plafond", "of your limit") : tr("sur \(short(c.l!))", "of \(short(c.l!))")) : tr("pas de plafond", "no limit")).font(.system(size: 11)).foregroundColor(soft)
                     CBBar(pct: c.pct == nil ? 1 : p, color: c.pct == nil ? Color(hex: c.col).opacity(0.35) : barColor(c)).padding(.top, 2)
                 }
                 .widgetURL(URL(string: "cleanbudget://open"))
             }
         } else {
-            CBHint(text: "Ajoute une catégorie dans l’app")
+            CBHint(text: tr("Ajoute une catégorie dans l’app", "Add a category in the app"))
         }
     }
 }
@@ -550,18 +550,18 @@ struct CBAccountView: View {
         let s = en.e.s
         let list = s.accts ?? []
         let a = list.first(where: { $0.id == en.pick }) ?? list.first
-        let name = a?.n ?? "Solde"
+        let name = a?.n ?? tr("Solde", "Balance")
         let value = money(s, a.map { short($0.v) } ?? s.solde)
         let neg = (a?.raw ?? (s.soldeNeg ? -1 : 1)) < 0 && !s.hide
         switch family {
         case .accessoryInline:
-            Text("\(name) : \(value)")
+            Text(tr("\(name) : \(value)", "\(name): \(value)"))
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
                 Text(name).font(.caption2).lineLimit(1)
                 Text(value).font(.system(.title3, design: .rounded)).bold().minimumScaleFactor(0.6).lineLimit(1)
                 if en.showGoal, let p = s.goalPct {
-                    Text("Objectif \(pctText(p))").font(.caption2).opacity(0.75)
+                    Text(tr("Objectif \(pctText(p))", "Goal \(pctText(p))")).font(.caption2).opacity(0.75)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -578,11 +578,11 @@ struct CBAccountView: View {
                 Text(value).font(.system(size: 26, weight: .bold, design: .rounded))
                     .foregroundColor(neg ? red : ink).lineLimit(1).minimumScaleFactor(0.5)
                 if a == nil {
-                    Text("Active « Comptes » dans l’app pour choisir un compte").font(.system(size: 10)).foregroundColor(soft).lineLimit(2)
+                    Text(tr("Active « Comptes » dans l’app pour choisir un compte", "Turn on “Accounts” in the app to pick an account")).font(.system(size: 10)).foregroundColor(soft).lineLimit(2)
                 }
                 if en.showGoal, let p = s.goalPct {
                     CBBar(pct: p, gold: true).padding(.top, 2)
-                    Text("Objectif d’épargne : \(pctText(p))").font(.system(size: 10)).foregroundColor(soft)
+                    Text(tr("Objectif d’épargne : \(pctText(p))", "Savings goal: \(pctText(p))")).font(.system(size: 10)).foregroundColor(soft)
                 }
             }
             .widgetURL(URL(string: "cleanbudget://open"))

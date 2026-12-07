@@ -1,0 +1,17 @@
+/* Siri phrases (English). The key is the French phrase in AppIntents.swift. */
+"Ouvre la saisie dans ${applicationName}" = "Open expense entry in ${applicationName}";
+"Saisir une dépense dans ${applicationName}" = "Enter an expense in ${applicationName}";
+"Ajoute une dépense dans ${applicationName}" = "Add an expense in ${applicationName}";
+"Nouvelle dépense dans ${applicationName}" = "New expense in ${applicationName}";
+"Note une dépense dans ${applicationName}" = "Log an expense in ${applicationName}";
+"Ajoute un revenu dans ${applicationName}" = "Add income in ${applicationName}";
+"Nouveau revenu dans ${applicationName}" = "New income in ${applicationName}";
+"Résumé de ma semaine dans ${applicationName}" = "My weekly summary in ${applicationName}";
+"Ma semaine dans ${applicationName}" = "My week in ${applicationName}";
+"Combien j'ai dépensé cette semaine dans ${applicationName}" = "How much have I spent this week in ${applicationName}";
+"Mon solde dans ${applicationName}" = "My balance in ${applicationName}";
+"Combien il me reste dans ${applicationName}" = "How much do I have left in ${applicationName}";
+"Combien j'ai dépensé en ${category} dans ${applicationName}" = "How much have I spent on ${category} in ${applicationName}";
+"Combien il me reste en ${category} dans ${applicationName}" = "How much do I have left for ${category} in ${applicationName}";
+"Mes dépenses ${category} dans ${applicationName}" = "My ${category} spending in ${applicationName}";
+"Combien j'ai dépensé par catégorie dans ${applicationName}" = "How much have I spent by category in ${applicationName}";

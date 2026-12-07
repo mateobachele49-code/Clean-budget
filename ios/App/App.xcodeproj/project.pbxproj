@@ -40,6 +40,10 @@
 		CB0000000000000000000045 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000000044 /* Assets.xcassets */; };
 		CB0000000000000000000047 /* CleanBudgetWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = CB0000000000000000000046 /* CleanBudgetWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CB0000000000000000000054 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000000053 /* PrivacyInfo.xcprivacy */; };
+		CB0000000000000000000082 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000000081 /* InfoPlist.strings */; };
+		CB0000000000000000000085 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000000084 /* Localizable.strings */; };
+		CB0000000000000000000088 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = CB0000000000000000000087 /* AppShortcuts.strings */; };
+		CB000000000000000000008B /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = CB000000000000000000008A /* Localizable.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -142,6 +146,10 @@
 		CB0000000000000000000046 /* CleanBudgetWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CleanBudgetWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CB0000000000000000000053 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		CB0000000000000000000055 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CB0000000000000000000080 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		CB0000000000000000000083 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		CB0000000000000000000086 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		CB0000000000000000000089 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -234,6 +242,9 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				CB0000000000000000000081 /* InfoPlist.strings */,
+				CB0000000000000000000084 /* Localizable.strings */,
+				CB0000000000000000000087 /* AppShortcuts.strings */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -246,6 +257,7 @@
 				CB0000000000000000000035 /* CleanBudgetWidget2.swift */,
 				CB0000000000000000000007 /* Info.plist */,
 				CB0000000000000000000008 /* CleanBudgetWidget.entitlements */,
+				CB000000000000000000008A /* Localizable.strings */,
 			);
 			path = CleanBudgetWidget;
 			sourceTree = "<group>";
@@ -403,6 +415,9 @@
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 				CB000000000000000000003E /* PrivacyInfo.xcprivacy in Resources */,
+				CB0000000000000000000082 /* InfoPlist.strings in Resources */,
+				CB0000000000000000000085 /* Localizable.strings in Resources */,
+				CB0000000000000000000088 /* AppShortcuts.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -411,6 +426,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CB000000000000000000003F /* PrivacyInfo.xcprivacy in Resources */,
+				CB000000000000000000008B /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -507,6 +523,38 @@
 				504EC3111FED79650016851F /* Base */,
 			);
 			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+		CB0000000000000000000081 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				CB0000000000000000000080 /* en */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		CB0000000000000000000084 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				CB0000000000000000000083 /* en */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		CB0000000000000000000087 /* AppShortcuts.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				CB0000000000000000000086 /* en */,
+			);
+			name = AppShortcuts.strings;
+			sourceTree = "<group>";
+		};
+		CB000000000000000000008A /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				CB0000000000000000000089 /* en */,
+			);
+			name = Localizable.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */

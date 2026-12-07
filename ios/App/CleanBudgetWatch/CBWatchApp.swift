@@ -3,6 +3,14 @@ import WatchConnectivity
 import WatchKit
 import WidgetKit
 
+/// Langue de l'app, envoyée par l'iPhone avec le résumé ; sans elle, celle de la montre (français, sinon anglais).
+func wEn() -> Bool {
+    if let l = UserDefaults.standard.string(forKey: "lang") { return l == "en" }
+    return !(Locale.preferredLanguages.first ?? "fr").hasPrefix("fr")
+}
+
+func wTr(_ fr: String, _ en: String) -> String { wEn() ? en : fr }
+
 // MARK: - Données reçues de l'iPhone (le même résumé que les widgets, seulement les champs utiles ici)
 
 struct WCat: Codable, Hashable, Identifiable {
@@ -72,12 +80,13 @@ struct WSum: Codable {
     var bg1: String?
     var catsAll: [WLim]?
     var warn: Double?
+    var lang: String?
 }
 
 func wMoney(_ v: Double, _ cur: String?) -> String {
     let f = NumberFormatter()
     f.numberStyle = .currency
-    f.locale = Locale(identifier: "fr_FR")
+    f.locale = Locale(identifier: wEn() ? "en_GB" : "fr_FR")
     f.currencyCode = cur ?? "EUR"
     f.maximumFractionDigits = 2
     return f.string(from: NSNumber(value: v)) ?? String(format: "%.2f €", v)
@@ -93,6 +102,7 @@ final class WStore: NSObject, ObservableObject, WCSessionDelegate {
         super.init()
         if let d = UserDefaults.standard.data(forKey: "sum") {
             s = try? JSONDecoder().decode(WSum.self, from: d)
+            if let l = s?.lang { UserDefaults.standard.set(l, forKey: "lang") }
         }
         if WCSession.isSupported() {
             WCSession.default.delegate = self
@@ -119,6 +129,7 @@ final class WStore: NSObject, ObservableObject, WCSessionDelegate {
     private func apply(_ ctx: [String: Any]) {
         guard let d = ctx["s"] as? Data, let v = try? JSONDecoder().decode(WSum.self, from: d) else { return }
         DispatchQueue.main.async {
+            if let l = v.lang { UserDefaults.standard.set(l, forKey: "lang") }
             self.s = v
             UserDefaults.standard.set(d, forKey: "sum")
             WStore.shareWithComplication(d)
@@ -141,7 +152,7 @@ final class WStore: NSObject, ObservableObject, WCSessionDelegate {
             v.dep = wMoney(d + a, v.cur)
         }
         v.liveS = (v.liveS ?? 0) + a
-        let line = WRecent(n: cat?.n ?? "Dépense", c: cat?.n ?? "", ic: cat?.ic ?? "💸", a: wMoney(a, v.cur), w: "à l’instant")
+        let line = WRecent(n: cat?.n ?? wTr("Dépense", "Expense"), c: cat?.n ?? "", ic: cat?.ic ?? "💸", a: wMoney(a, v.cur), w: wTr("à l’instant", "just now"))
         v.recent = [line] + (v.recent ?? [])
         s = v
         if let d = try? JSONEncoder().encode(v) {
@@ -203,7 +214,7 @@ struct WHome: View {
                                         .foregroundStyle(Color.orange)
                                         .frame(width: 26, height: 26)
                                         .background(Circle().fill(Color.orange.opacity(0.18)))
-                                    Text("Mes catégories").font(.system(size: 15, weight: .semibold))
+                                    Text(wTr("Mes catégories", "My categories")).font(.system(size: 15, weight: .semibold))
                                     Spacer(minLength: 0)
                                     Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                                 }
@@ -215,7 +226,7 @@ struct WHome: View {
                         }
                     } else {
                         Text("🐷").font(.system(size: 40))
-                        Text("Ouvre Clean Budget sur ton iPhone pour afficher tes chiffres.")
+                        Text(wTr("Ouvre Clean Budget sur ton iPhone pour afficher tes chiffres.", "Open Clean Budget on your iPhone to see your numbers."))
                             .font(.footnote).multilineTextAlignment(.center).foregroundStyle(.secondary)
                         addButton
                     }
@@ -254,7 +265,7 @@ struct WHome: View {
             NavigationLink(value: WRoute.amount) {
                 HStack(spacing: 6) {
                     Image(systemName: "plus").font(.system(size: 15, weight: .heavy))
-                    Text("Dépense").font(.system(size: 16, weight: .bold, design: .rounded))
+                    Text(wTr("Dépense", "Expense")).font(.system(size: 16, weight: .bold, design: .rounded))
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -312,7 +323,7 @@ struct WHome: View {
         case "recent":
             if let r = s.recent, !r.isEmpty, !s.hide, show.contains("recent") {
                 VStack(spacing: 6) {
-                    Text("DERNIÈRES DÉPENSES").font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
+                    Text(wTr("DERNIÈRES DÉPENSES", "RECENT SPENDING")).font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 4)
                     ForEach(Array(r.prefix(4).enumerated()), id: \.offset) { _, x in
                         HStack(spacing: 8) {
@@ -368,17 +379,17 @@ func wIcon(_ k: String) -> String {
 func wValue(_ k: String, _ s: WSum) -> (label: String, text: String, color: Color)? {
     switch k {
     case "solde":
-        return ("Solde", s.solde, s.soldeNeg ? Color.red : Color.primary)
+        return (wTr("Solde", "Balance"), s.solde, s.soldeNeg ? Color.red : Color.primary)
     case "today":
         guard let b = s.liveB else { return nil }
         let left = b - (s.liveS ?? 0)
-        if left < 0 { return ("Budget du jour dépassé", "−" + wMoney(-left, s.cur), Color.orange) }
-        return ("Reste aujourd’hui", wMoney(left, s.cur), Color.green)
+        if left < 0 { return (wTr("Budget du jour dépassé", "Over today’s budget"), "−" + wMoney(-left, s.cur), Color.orange) }
+        return (wTr("Reste aujourd’hui", "Left today"), wMoney(left, s.cur), Color.green)
     case "perday":
         guard let pd = s.perDay else { return nil }
-        return ("Par jour", pd, Color.primary)
+        return (wTr("Par jour", "Per day"), pd, Color.primary)
     case "dep":
-        return ("Dépensé ce mois", s.dep, Color.primary)
+        return (wTr("Dépensé ce mois", "Spent this month"), s.dep, Color.primary)
     default:
         return nil
     }
@@ -389,13 +400,14 @@ func wValue(_ k: String, _ s: WSum) -> (label: String, text: String, color: Colo
 struct WAmount: View {
     var next: (Double) -> Void
     @State private var txt = ""
-    private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫"]
+    private var dec: String { wEn() ? "." : "," }
+    private var keys: [String] { ["1", "2", "3", "4", "5", "6", "7", "8", "9", dec, "0", "⌫"] }
 
     private var value: Double { Double(txt.replacingOccurrences(of: ",", with: ".")) ?? 0 }
 
     var body: some View {
         VStack(spacing: 5) {
-            Text(txt.isEmpty ? "0 €" : txt + " €")
+            Text(wEn() ? "€" + (txt.isEmpty ? "0" : txt) : (txt.isEmpty ? "0 €" : txt + " €"))
                 .font(.system(size: 28, weight: .heavy, design: .rounded))
                 .foregroundStyle(txt.isEmpty ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(wAccent))
                 .contentTransition(.numericText())
@@ -415,23 +427,23 @@ struct WAmount: View {
                 }
             }
             Button { next(value) } label: {
-                Text("Suivant").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                Text(wTr("Suivant", "Next")).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 34)
                     .background(Capsule().fill(value > 0 ? AnyShapeStyle(wAccent) : AnyShapeStyle(Color.white.opacity(0.12))))
             }
             .buttonStyle(.plain)
             .disabled(value <= 0)
         }
-        .navigationTitle("Montant")
+        .navigationTitle(wTr("Montant", "Amount"))
     }
 
     private func tap(_ k: String) {
         WKInterfaceDevice.current().play(.click)
         switch k {
         case "⌫": if !txt.isEmpty { txt.removeLast() }
-        case ",": if !txt.contains(",") { txt += txt.isEmpty ? "0," : "," }
+        case ",", ".": if !txt.contains(",") && !txt.contains(".") { txt += txt.isEmpty ? "0" + dec : dec }
         default:
-            if let i = txt.firstIndex(of: ","), txt.distance(from: i, to: txt.endIndex) > 2 { return }
+            if let i = txt.firstIndex(where: { $0 == "," || $0 == "." }), txt.distance(from: i, to: txt.endIndex) > 2 { return }
             if txt == "0" { txt = k } else if txt.count < 7 { txt += k }
         }
     }
@@ -462,7 +474,7 @@ struct WCats: View {
                 Button { pick(nil) } label: {
                     HStack {
                         Text("❓")
-                        Text("Je choisirai plus tard").foregroundStyle(.secondary)
+                        Text(wTr("Je choisirai plus tard", "Choose later")).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -505,7 +517,7 @@ struct WCatsView: View {
                                 }
                             }
                             .frame(height: 5)
-                            Text(p >= 1 ? "Limite de \(l) dépassée" : "Limite \(l)")
+                            Text(p >= 1 ? wTr("Limite de \(l) dépassée", "Over the \(l) limit") : wTr("Limite \(l)", "Limit \(l)"))
                                 .font(.system(size: 10)).foregroundStyle(p >= 1 ? Color.red : Color.secondary)
                         }
                     }
@@ -515,6 +527,6 @@ struct WCatsView: View {
             }
             .padding(.horizontal, 4)
         }
-        .navigationTitle("Catégories")
+        .navigationTitle(wTr("Catégories", "Categories"))
     }
 }

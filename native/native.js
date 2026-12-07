@@ -12,6 +12,17 @@
       CB = C.isPluginAvailable && C.isPluginAvailable("CBBridge") ? plug("CBBridge") : null;
   window.__cbBridge = !!CB;
 
+  /* ---------- Langue : celle choisie dans l’app (LANG() renvoie "fr" ou "en"), lue au moment de fabriquer le texte ---------- */
+  function LG() { try { return typeof LANG === "function" && LANG() === "en" ? "en" : "fr"; } catch (e) { return "fr"; } }
+  function T(fr, en) { return LG() === "en" ? en : fr; }
+  var lastLg = "";
+  function langSync() {            // la langue vient de changer : les notifications déjà programmées sont refaites dans la nouvelle langue
+    var l = LG();
+    if (l === lastLg) return;
+    var first = lastLg === ""; lastLg = l;
+    if (!first) { try { window.__boredPlan(); } catch (e) {} }
+  }
+
   /* ---------- Icône de l'app selon la mascotte ---------- */
   window.__setIcon = async function (pet, sea) {
     if (!ICON) return false;
@@ -50,7 +61,7 @@
       for (var d = 0; d < 8; d++) {
         var at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, +hm[0] || 20, +hm[1] || 0, 0);
         if (at <= now || (d === 0 && doneToday)) continue;
-        list.push({ id: RIDS[d], title: "Clean Budget", body: "As-tu noté tes dépenses aujourd’hui ? 💸", schedule: { at: at, allowWhileIdle: true } });
+        list.push({ id: RIDS[d], title: "Clean Budget", body: T("As-tu noté tes dépenses aujourd’hui ? 💸", "Have you logged today’s spending? 💸"), schedule: { at: at, allowWhileIdle: true } });
       }
       if (list.length) await LN.schedule({ notifications: list });
     } catch (e) {}
@@ -76,6 +87,7 @@
     syncSoon(2500);
     notifSync();
     widgetSync();
+    langSync();
   }
   /* ---------- Widget : résumé du mois envoyé à chaque enregistrement ---------- */
   var wTimer = 0, wKey = "";
@@ -93,7 +105,9 @@
           if (d) wKey = k;
         }
       }
-      await CB.setWidgetData({ json: JSON.stringify(cbSummary()) }).catch(function () {});
+      var sum = cbSummary();
+      if (sum && typeof sum == "object") sum.lang = LG();   // les widgets, Siri et la montre suivent la langue de l’app
+      await CB.setWidgetData({ json: JSON.stringify(sum), lang: LG() }).catch(function () {});
       if (CB.liveSet) CB.liveSet({ on: !!S.o.lact }).catch(function () {});
     } catch (e) {}
   }
@@ -153,7 +167,7 @@
       var r;
       try { r = duo ? await CB.duoRead() : await CB.syncRead(); }
       catch (e) {
-        if (duo && String(e && e.message || e) === "gone") { window.__duo.role = ""; if (typeof toast == "function") toast("👥 Le budget partagé a été arrêté"); if (typeof refreshSet == "function") refreshSet(); }
+        if (duo && String(e && e.message || e) === "gone") { window.__duo.role = ""; if (typeof toast == "function") toast(T("👥 Le budget partagé a été arrêté", "👥 The shared budget was stopped")); if (typeof refreshSet == "function") refreshSet(); }
         return;
       }
       if (r && r.pending) return;                     // iCloud le télécharge : « icloudChanged » arrivera
@@ -264,7 +278,7 @@
       return true;
     } catch (e) {
       var m = String(e && e.message || e);
-      if (typeof toast == "function") toast(m === "icloud" ? "Connecte-toi à iCloud dans les Réglages de l’iPhone" : m === "network" ? "Pas de connexion internet" : "Partage impossible pour l’instant");
+      if (typeof toast == "function") toast(m === "icloud" ? T("Connecte-toi à iCloud dans les Réglages de l’iPhone", "Sign in to iCloud in Settings on your iPhone") : m === "network" ? T("Pas de connexion internet", "No internet connection") : T("Partage impossible pour l’instant", "Can’t share right now"));
       return false;
     }
   };
@@ -292,7 +306,7 @@
   /* Prêts : rappel ponctuel pour penser à demander le remboursement */
   if (LN) window.__remindOne = async function (key, at, body) {
     var ok = window.__notifAsk ? await window.__notifAsk() : false;
-    if (!ok) { if (typeof toast == "function") toast("Autorise les notifications pour recevoir le rappel"); return; }
+    if (!ok) { if (typeof toast == "function") toast(T("Autorise les notifications pour recevoir le rappel", "Allow notifications to get the reminder")); return; }
     var h = 0, k = String(key); for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 600;
     await LN.schedule({ notifications: [{ id: 9300 + h, title: "Clean Budget", body: body, schedule: { at: at, allowWhileIdle: true } }] }).catch(function () {});
   };
@@ -319,7 +333,7 @@
       var p = await LN.checkPermissions(); if (p.display !== "granted") return;
       var n = new Date(), at = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 3, 18, 30, 0);
       var pe = typeof PE == "function" ? PE() : "🐷";
-      await LN.schedule({ notifications: [{ id: 9201, title: "Clean Budget", body: pe + " Ta mascotte s’ennuie… Ça fait 3 jours ! Viens noter tes dépenses.", schedule: { at: at, allowWhileIdle: true } }] });
+      await LN.schedule({ notifications: [{ id: 9201, title: "Clean Budget", body: pe + T(" Ta mascotte s’ennuie… Ça fait 3 jours ! Viens noter tes dépenses.", " Your mascot is getting bored… It’s been 3 days! Pop in and log your spending."), schedule: { at: at, allowWhileIdle: true } }] });
     } catch (e) {}
   };
   document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(window.__boredPlan, 1500); });
@@ -489,7 +503,7 @@
       }).then(function () { return true; }, function (e) {
         var m = String((e && (e.message || e.code)) || e);
         if (/cancel/i.test(m)) return false;          // l'utilisateur a fermé la feuille
-        try { toast("Partage impossible : " + m); } catch (x) {}
+        try { toast(T("Partage impossible : ", "Couldn’t share: ") + m); } catch (x) {}
         return false;
       });
     };
@@ -500,11 +514,11 @@
         return BIO.checkBiometry().then(function (r) { return !!(r && r.isAvailable); }, function () { return false; });
       };
       window.bioCreate = function () {
-        return BIO.internalAuthenticate({ reason: "Activer Face ID pour ouvrir Clean Budget", cancelTitle: "Annuler" })
+        return BIO.internalAuthenticate({ reason: T("Activer Face ID pour ouvrir Clean Budget", "Turn on Face ID to open Clean Budget"), cancelTitle: T("Annuler", "Cancel") })
           .then(function () { return "native"; });
       };
       window.bioGet = function () {
-        return BIO.internalAuthenticate({ reason: "Déverrouiller Clean Budget", cancelTitle: "Utiliser le code" })
+        return BIO.internalAuthenticate({ reason: T("Déverrouiller Clean Budget", "Unlock Clean Budget"), cancelTitle: T("Utiliser le code", "Use passcode") })
           .then(function () { return true; });
       };
     }

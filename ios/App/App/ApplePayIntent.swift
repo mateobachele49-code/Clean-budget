@@ -108,7 +108,7 @@ struct ApplePayIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         guard let a = CBApplePay.parse(amount) else {
-            await CBApplePay.notify(title: "Montant non reconnu", subtitle: "« \(amount) »", body: "Vérifie dans Raccourcis que Montant vient bien de la Transaction.", id: "cb-ap-err")
+            await CBApplePay.notify(title: tr("Montant non reconnu", "Amount not recognised"), subtitle: tr("« \(amount) »", "“\(amount)”"), body: tr("Vérifie dans Raccourcis que Montant vient bien de la Transaction.", "Check in Shortcuts that Amount comes from the Transaction."), id: "cb-ap-err")
             return .result()
         }
         let shop = (merchant ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -123,8 +123,8 @@ struct ApplePayIntent: AppIntent {
         var catId = category?.id
         let guessed = catId == nil ? CBApplePay.guess(shop, ap) : nil
         if catId == nil, ask == 2 || (ask == 1 && guessed == nil), !(ap?.cats.isEmpty ?? true) {
-            let question = shop.isEmpty ? "Dans quelle catégorie ranger \(CBShared.money(a, s?.cur)) ?"
-                                        : "Dans quelle catégorie ranger \(shop) ?"
+            let question = shop.isEmpty ? tr("Dans quelle catégorie ranger \(CBShared.money(a, s?.cur)) ?", "Which category should \(CBShared.money(a, s?.cur)) go in?")
+                                        : tr("Dans quelle catégorie ranger \(shop) ?", "Which category should \(shop) go in?")
             let prompt = IntentDialog(stringLiteral: question)
             if let picked = try? await $category.requestValue(prompt) {
                 catId = picked.id
@@ -167,12 +167,14 @@ struct ApplePayIntent: AppIntent {
                 let w = cur.warn ?? 0.8
                 all[i].pct = min(after / lim, 1.5)
                 all[i].v = CBShared.money(after, cur.cur)
-                limLine = after > lim ? "Plafond dépassé de \(CBShared.money(after - lim, cur.cur))" : "\(Int((after / lim * 100).rounded())) % du plafond · reste \(CBShared.money(lim - after, cur.cur))"
+                limLine = after > lim
+                    ? tr("Plafond dépassé de \(CBShared.money(after - lim, cur.cur))", "Over your limit by \(CBShared.money(after - lim, cur.cur))")
+                    : tr("\(Int((after / lim * 100).rounded())) % du plafond · reste \(CBShared.money(lim - after, cur.cur))", "\(Int((after / lim * 100).rounded()))% of your limit · \(CBShared.money(lim - after, cur.cur)) left")
                 let name = "\(all[i].ic ?? "") \(all[i].n)".trimmingCharacters(in: .whitespaces)
                 if before <= lim && after > lim {
-                    alert = "🚨 \(name) : plafond dépassé (\(CBShared.money(after, cur.cur)) sur \(CBShared.money(lim, cur.cur)))"
+                    alert = tr("🚨 \(name) : plafond dépassé (\(CBShared.money(after, cur.cur)) sur \(CBShared.money(lim, cur.cur)))", "🚨 \(name): limit exceeded (\(CBShared.money(after, cur.cur)) of \(CBShared.money(lim, cur.cur)))")
                 } else if before / lim < w && after / lim >= w && after <= lim {
-                    alert = "⚠️ \(name) : \(Int((after / lim * 100).rounded())) % du plafond (\(CBShared.money(after, cur.cur)) sur \(CBShared.money(lim, cur.cur)))"
+                    alert = tr("⚠️ \(name) : \(Int((after / lim * 100).rounded())) % du plafond (\(CBShared.money(after, cur.cur)) sur \(CBShared.money(lim, cur.cur)))", "⚠️ \(name): \(Int((after / lim * 100).rounded()))% of your limit (\(CBShared.money(after, cur.cur)) of \(CBShared.money(lim, cur.cur)))")
                 }
             }
             cur.catsAll = all
@@ -187,13 +189,13 @@ struct ApplePayIntent: AppIntent {
         let cat = ap?.cats.first(where: { $0.id == catId })
         let hide = s?.hide ?? false
         if hide {
-            await CBApplePay.notify(title: "Dépense enregistrée", subtitle: cat.map { "\($0.ic ?? "") \($0.n)".trimmingCharacters(in: .whitespaces) } ?? "", body: "Montants masqués", id: "cb-ap")
+            await CBApplePay.notify(title: tr("Dépense enregistrée", "Expense saved"), subtitle: cat.map { "\($0.ic ?? "") \($0.n)".trimmingCharacters(in: .whitespaces) } ?? "", body: tr("Montants masqués", "Amounts hidden"), id: "cb-ap")
         } else {
             let title = shop.isEmpty ? "−\(CBShared.money(a, s?.cur))" : "−\(CBShared.money(a, s?.cur)) · \(shop)"
-            let sub = cat.map { "\($0.ic ?? "") \($0.n)".trimmingCharacters(in: .whitespaces) } ?? "❓ Catégorie à vérifier dans l’app"
+            let sub = cat.map { "\($0.ic ?? "") \($0.n)".trimmingCharacters(in: .whitespaces) } ?? tr("❓ Catégorie à vérifier dans l’app", "❓ Check the category in the app")
             var lines: [String] = []
             if let m = alert { lines.append(m) } else if let l = limLine { lines.append(l) }
-            if let s = s, s.soldeRaw != nil { lines.append("Il te reste \(s.solde)") }
+            if let s = s, s.soldeRaw != nil { lines.append(tr("Il te reste \(s.solde)", "\(s.solde) left")) }
             await CBApplePay.notify(title: title, subtitle: sub, body: lines.joined(separator: "\n"), id: "cb-ap", loud: alert != nil)
         }
         return .result()

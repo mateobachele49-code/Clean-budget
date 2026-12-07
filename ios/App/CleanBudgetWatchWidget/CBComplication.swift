@@ -16,12 +16,19 @@ struct CEntry: TimelineEntry {
     let cur: String
     let hide: Bool
     let empty: Bool
+    var en = false         // langue de l'app : anglais
 }
 
-private func cMoney(_ v: Double, _ cur: String, short: Bool = false) -> String {
+/// Langue de l'app (envoyée par l'iPhone avec les chiffres) ; sans elle, celle de la montre.
+private func cEn(_ lang: String?) -> Bool {
+    if let l = lang { return l == "en" }
+    return !(Locale.preferredLanguages.first ?? "fr").hasPrefix("fr")
+}
+
+private func cMoney(_ v: Double, _ cur: String, short: Bool = false, en: Bool = false) -> String {
     let f = NumberFormatter()
     f.numberStyle = .currency
-    f.locale = Locale(identifier: "fr_FR")
+    f.locale = Locale(identifier: en ? "en_GB" : "fr_FR")
     f.currencyCode = cur
     f.maximumFractionDigits = short || abs(v) >= 100 ? 0 : 2
     f.minimumFractionDigits = 0
@@ -32,7 +39,7 @@ private func cLoad(at date: Date) -> CEntry {
     let d = UserDefaults(suiteName: cbGroup)
     guard let data = d?.data(forKey: "wsum"),
           let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
-        return CEntry(date: date, left: nil, budget: nil, solde: "—", soldeNeg: false, pet: "🐷", cur: "EUR", hide: false, empty: true)
+        return CEntry(date: date, left: nil, budget: nil, solde: "—", soldeNeg: false, pet: "🐷", cur: "EUR", hide: false, empty: true, en: cEn(nil))
     }
     let saved = d?.object(forKey: "wsumAt") as? Date ?? date
     let b = o["liveB"] as? Double
@@ -46,12 +53,13 @@ private func cLoad(at date: Date) -> CEntry {
                   pet: o["pet"] as? String ?? "🐷",
                   cur: o["cur"] as? String ?? "EUR",
                   hide: o["hide"] as? Bool ?? false,
-                  empty: false)
+                  empty: false,
+                  en: cEn(o["lang"] as? String))
 }
 
 struct CProvider: TimelineProvider {
     func placeholder(in context: Context) -> CEntry {
-        CEntry(date: Date(), left: 18, budget: 25, solde: "1 254 €", soldeNeg: false, pet: "🐷", cur: "EUR", hide: false, empty: false)
+        CEntry(date: Date(), left: 18, budget: 25, solde: cEn(nil) ? "€1,254" : "1 254 €", soldeNeg: false, pet: "🐷", cur: "EUR", hide: false, empty: false, en: cEn(nil))
     }
     func getSnapshot(in context: Context, completion: @escaping (CEntry) -> Void) {
         completion(context.isPreview ? placeholder(in: context) : cLoad(at: Date()))
@@ -81,7 +89,7 @@ struct CView: View {
     private var leftText: String {
         if e.hide { return "•••" }
         guard let l = e.left else { return "—" }
-        return cMoney(l, e.cur, short: true)
+        return cMoney(l, e.cur, short: true, en: e.en)
     }
 
     var body: some View {
@@ -102,19 +110,19 @@ struct CView: View {
                         .tint(cColor(e))
                 }
         case .accessoryInline:
-            Text(e.empty ? "Clean Budget" : "\(e.pet) \(leftText) aujourd’hui")
+            Text(e.empty ? "Clean Budget" : (e.en ? "\(e.pet) \(leftText) today" : "\(e.pet) \(leftText) aujourd’hui"))
         default:
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
                     Text(e.pet)
-                    Text((e.left ?? 0) < 0 ? "Budget du jour dépassé" : "Reste aujourd’hui")
+                    Text((e.left ?? 0) < 0 ? (e.en ? "Over today’s budget" : "Budget du jour dépassé") : (e.en ? "Left today" : "Reste aujourd’hui"))
                         .font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 }
                 Text(leftText)
                     .font(.system(size: 22, weight: .heavy, design: .rounded))
                     .foregroundStyle(cColor(e))
                     .widgetAccentable()
-                Text(e.hide ? "Solde •••" : "Solde \(e.solde)")
+                Text(e.hide ? (e.en ? "Balance •••" : "Solde •••") : (e.en ? "Balance \(e.solde)" : "Solde \(e.solde)"))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(e.soldeNeg ? .red : .secondary)
             }

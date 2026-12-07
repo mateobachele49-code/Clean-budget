@@ -77,8 +77,8 @@ let blue = Color(hex: "#2563eb")
 let card = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.10) : UIColor(white: 0.45, alpha: 0.10) })
 
 func money(_ s: CBShared.Summary, _ v: String) -> String { s.hide ? "•••" : v }
-func short(_ v: String) -> String { v.replacingOccurrences(of: ",00", with: "") }
-func pctText(_ p: Double) -> String { "\(Int((p * 100).rounded())) %" }
+func short(_ v: String) -> String { v.replacingOccurrences(of: ",00", with: "").replacingOccurrences(of: ".00", with: "") }
+func pctText(_ p: Double) -> String { tr("\(Int((p * 100).rounded())) %", "\(Int((p * 100).rounded()))%") }
 func barColor(_ c: CBShared.Cat) -> Color {
     guard let p = c.pct else { return Color(hex: c.col) }
     return p >= 1 ? red : p >= 0.8 ? Color(hex: "#f59e0b") : Color(hex: c.col)
@@ -128,7 +128,7 @@ struct CBContainer<Content: View>: View {
         if e.empty && !lock {
             VStack(spacing: 6) {
                 Text(e.s.pet).font(.system(size: 34))
-                Text("Ouvre Clean Budget une fois pour afficher tes chiffres")
+                Text(tr("Ouvre Clean Budget une fois pour afficher tes chiffres", "Open Clean Budget once to see your numbers"))
                     .font(.system(size: 12, weight: .medium)).foregroundColor(soft)
                     .multilineTextAlignment(.center)
             }
@@ -256,7 +256,8 @@ struct CBCurve: View {
     }
 }
 
-let wdays = ["L", "M", "M", "J", "V", "S", "D"]
+/// Initiales des jours, du lundi au dimanche.
+var wdays: [String] { tr("L,M,M,J,V,S,D", "M,T,W,T,F,S,S").components(separatedBy: ",") }
 
 // MARK: - 1 · Solde (le widget d'origine + anneau budget)
 
@@ -267,7 +268,7 @@ struct CBBudgetView: View {
         let s = e.s
         switch family {
         case .accessoryInline:
-            Text("\(s.pet) Reste \(money(s, s.solde))")
+            Text(tr("\(s.pet) Reste \(money(s, s.solde))", "\(s.pet) \(money(s, s.solde)) left"))
         case .accessoryCircular:
             if let p = s.budgetPct {
                 Gauge(value: min(max(p, 0), 1)) {
@@ -281,7 +282,7 @@ struct CBBudgetView: View {
                 ZStack {
                     AccessoryWidgetBackground()
                     VStack(spacing: 0) {
-                        Text("Reste").font(.system(size: 9))
+                        Text(tr("Reste", "Left")).font(.system(size: 9))
                         Text(short(money(s, s.solde))).font(.system(size: 12, weight: .bold, design: .rounded)).minimumScaleFactor(0.5).lineLimit(1)
                     }
                     .padding(4)
@@ -289,9 +290,9 @@ struct CBBudgetView: View {
             }
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(s.pet) Il te reste").font(.caption2)
+                Text(tr("\(s.pet) Il te reste", "\(s.pet) Left to spend")).font(.caption2)
                 Text(money(s, s.solde)).font(.system(.title3, design: .rounded)).bold().minimumScaleFactor(0.6)
-                Text("Dépensé \(money(s, s.dep))").font(.caption2).opacity(0.75)
+                Text(tr("Dépensé \(money(s, s.dep))", "Spent \(money(s, s.dep))")).font(.caption2).opacity(0.75)
             }
         case .systemMedium:
             CBMediumView(e: e)
@@ -312,7 +313,7 @@ struct CBSmallView: View {
                 Image(systemName: "plus.circle.fill").font(.system(size: 22)).foregroundColor(ink.opacity(0.75))
             }
             Spacer(minLength: 2)
-            Text("Il te reste").font(.system(size: 12, weight: .medium)).foregroundColor(soft)
+            Text(tr("Il te reste", "Left to spend")).font(.system(size: 12, weight: .medium)).foregroundColor(soft)
             Text(money(s, s.solde))
                 .font(.system(size: 24, weight: .bold, design: .rounded))
                 .foregroundColor(s.soldeNeg && !s.hide ? red : ink)
@@ -320,7 +321,7 @@ struct CBSmallView: View {
             if let p = s.goalPct {
                 CBBar(pct: p, gold: true).padding(.top, 4)
             } else {
-                Text("Dépensé : \(money(s, s.dep))").font(.system(size: 11)).foregroundColor(soft).lineLimit(1)
+                Text(tr("Dépensé : \(money(s, s.dep))", "Spent: \(money(s, s.dep))")).font(.system(size: 11)).foregroundColor(soft).lineLimit(1)
             }
         }
         .widgetURL(URL(string: "cleanbudget://add"))
@@ -335,31 +336,31 @@ struct CBMediumView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(s.pet)  \(s.month.capitalized)").font(.system(size: 13, weight: .semibold)).foregroundColor(soft).lineLimit(1)
                 Spacer(minLength: 2)
-                Text("Il te reste").font(.system(size: 12, weight: .medium)).foregroundColor(soft)
+                Text(tr("Il te reste", "Left to spend")).font(.system(size: 12, weight: .medium)).foregroundColor(soft)
                 Text(money(s, s.solde))
                     .font(.system(size: 30, weight: .bold, design: .rounded))
                     .foregroundColor(s.soldeNeg && !s.hide ? red : ink)
                     .minimumScaleFactor(0.5).lineLimit(1)
                 if let p = s.goalPct {
                     CBBar(pct: p, gold: true).padding(.top, 4)
-                    Text("Objectif d’épargne : \(pctText(p))").font(.system(size: 10)).foregroundColor(soft)
+                    Text(tr("Objectif d’épargne : \(pctText(p))", "Savings goal: \(pctText(p))")).font(.system(size: 10)).foregroundColor(soft)
                 }
             }
             VStack(spacing: 8) {
                 Link(destination: URL(string: "cleanbudget://add")!) {
-                    Label("Dépense", systemImage: "minus.circle.fill")
+                    Label(tr("Dépense", "Expense"), systemImage: "minus.circle.fill")
                         .font(.system(size: 13, weight: .semibold)).foregroundColor(.white)
                         .frame(maxWidth: .infinity).padding(.vertical, 9)
                         .background(Capsule().fill(red))
                 }
                 Link(destination: URL(string: "cleanbudget://add?t=s")!) {
-                    Label("Épargne", systemImage: "plus.circle.fill")
+                    Label(tr("Épargne", "Savings"), systemImage: "plus.circle.fill")
                         .font(.system(size: 13, weight: .semibold)).foregroundColor(ink)
                         .frame(maxWidth: .infinity).padding(.vertical, 9)
                         .background(Capsule().fill(card))
                 }
                 VStack(spacing: 1) {
-                    Text("Dépensé").font(.system(size: 10)).foregroundColor(soft)
+                    Text(tr("Dépensé", "Spent")).font(.system(size: 10)).foregroundColor(soft)
                     Text(money(s, s.dep)).font(.system(size: 13, weight: .semibold, design: .rounded)).foregroundColor(ink).lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
@@ -402,17 +403,17 @@ struct CBPetView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(s.month.capitalized).font(.system(size: 13, weight: .semibold)).foregroundColor(soft)
                     Spacer(minLength: 0)
-                    Text("Il te reste").font(.system(size: 12, weight: .medium)).foregroundColor(soft)
+                    Text(tr("Il te reste", "Left to spend")).font(.system(size: 12, weight: .medium)).foregroundColor(soft)
                     Text(money(s, s.solde))
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundColor(s.soldeNeg && !s.hide ? red : ink)
                         .minimumScaleFactor(0.5).lineLimit(1)
                     if let p = s.goalPct {
                         CBBar(pct: p, gold: true).padding(.top, 2)
-                        Text(s.hide ? "Objectif : \(pctText(p))" : (s.goalLabel ?? "") + " · " + pctText(p))
+                        Text(s.hide ? tr("Objectif : \(pctText(p))", "Goal: \(pctText(p))") : (s.goalLabel ?? "") + " · " + pctText(p))
                             .font(.system(size: 10)).foregroundColor(soft).lineLimit(1).minimumScaleFactor(0.7)
                     } else {
-                        Text("Épargné ce mois : \(money(s, s.sav))").font(.system(size: 11)).foregroundColor(soft).lineLimit(1)
+                        Text(tr("Épargné ce mois : \(money(s, s.sav))", "Saved this month: \(money(s, s.sav))")).font(.system(size: 11)).foregroundColor(soft).lineLimit(1)
                     }
                 }
             }
@@ -424,7 +425,7 @@ struct CBPetView: View {
                 CBPetImage(e: e).frame(maxWidth: .infinity, maxHeight: .infinity)
                 if let p = s.goalPct {
                     CBBar(pct: p, gold: true, height: 7)
-                    Text("\(pctText(p)) de l’objectif").font(.system(size: 11, weight: .semibold)).foregroundColor(soft).lineLimit(1)
+                    Text(tr("\(pctText(p)) de l’objectif", "\(pctText(p)) of goal")).font(.system(size: 11, weight: .semibold)).foregroundColor(soft).lineLimit(1)
                 } else {
                     Text(money(s, s.solde)).font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundColor(s.soldeNeg && !s.hide ? red : ink).lineLimit(1).minimumScaleFactor(0.6)
@@ -475,7 +476,7 @@ struct CBCatsView: View {
         case .accessoryRectangular:
             if let w = s.watch {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text((w.pct ?? 0) >= 1 ? "⚠︎ Plafond dépassé" : "⚠︎ À surveiller").font(.caption2).lineLimit(1)
+                    Text((w.pct ?? 0) >= 1 ? tr("⚠︎ Plafond dépassé", "⚠︎ Over limit") : tr("⚠︎ À surveiller", "⚠︎ Nearing limit")).font(.caption2).lineLimit(1)
                     Text("\(w.ic ?? "") \(w.n)").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     GeometryReader { g in
                         ZStack(alignment: .leading) {
@@ -485,15 +486,15 @@ struct CBCatsView: View {
                     }
                     .frame(height: 5)
                     .widgetAccentable()
-                    Text(s.hide ? "•••" : short(w.v) + (w.l.map { " sur " + short($0) } ?? ""))
+                    Text(s.hide ? "•••" : short(w.v) + (w.l.map { tr(" sur ", " of ") + short($0) } ?? ""))
                         .font(.caption2).lineLimit(1).minimumScaleFactor(0.7).opacity(0.85)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Catégories").font(.caption2)
-                    Text("Tout est sous contrôle 👌").font(.headline).minimumScaleFactor(0.7)
-                    Text("Aucun plafond presque atteint").font(.caption2).opacity(0.75)
+                    Text(tr("Catégories", "Categories")).font(.caption2)
+                    Text(tr("Tout est sous contrôle 👌", "All under control 👌")).font(.headline).minimumScaleFactor(0.7)
+                    Text(tr("Aucun plafond presque atteint", "No limits nearly reached")).font(.caption2).opacity(0.75)
                 }
             }
         default:
@@ -501,13 +502,13 @@ struct CBCatsView: View {
             let list = Array((s.cats ?? []).prefix(big ? 6 : 3))
             VStack(alignment: .leading, spacing: big ? 12 : 8) {
                 HStack {
-                    Text("📊 Catégories · \(s.month)").font(.system(size: 13, weight: .semibold)).foregroundColor(soft).lineLimit(1)
+                    Text(tr("📊 Catégories · \(s.month)", "📊 Categories · \(s.month)")).font(.system(size: 13, weight: .semibold)).foregroundColor(soft).lineLimit(1)
                     Spacer()
                     Text(money(s, s.dep)).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(ink)
                 }
                 if list.isEmpty {
                     Spacer()
-                    Text("Aucune dépense ce mois-ci").font(.system(size: 13)).foregroundColor(soft).frame(maxWidth: .infinity)
+                    Text(tr("Aucune dépense ce mois-ci", "No spending this month")).font(.system(size: 13)).foregroundColor(soft).frame(maxWidth: .infinity)
                     Spacer()
                 } else {
                     ForEach(list, id: \.self) { c in CBCatRow(c: c, hide: s.hide, compact: !big) }
@@ -543,7 +544,7 @@ struct CBCurveView: View {
             let t = s.weekToday ?? -1
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text("Cette semaine").font(.caption2)
+                    Text(tr("Cette semaine", "This week")).font(.caption2)
                     Spacer()
                     Text(money(s, s.weekTotal ?? "")).font(.caption2.bold())
                 }
@@ -564,7 +565,7 @@ struct CBCurveView: View {
             let c = s.curve ?? []
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("📈 Solde · \(s.month)").font(.system(size: 13, weight: .semibold)).foregroundColor(soft).lineLimit(1)
+                    Text(tr("📈 Solde · \(s.month)", "📈 Balance · \(s.month)")).font(.system(size: 13, weight: .semibold)).foregroundColor(soft).lineLimit(1)
                     Spacer()
                     Text(money(s, s.solde)).font(.system(size: 20, weight: .bold, design: .rounded))
                         .foregroundColor(s.soldeNeg && !s.hide ? red : ink).lineLimit(1).minimumScaleFactor(0.6)
@@ -573,15 +574,15 @@ struct CBCurveView: View {
                     CBCurve(v: c, days: s.curveDays ?? c.count)
                 } else {
                     Spacer()
-                    Text("La courbe apparaît après quelques jours").font(.system(size: 12)).foregroundColor(soft).frame(maxWidth: .infinity)
+                    Text(tr("La courbe apparaît après quelques jours", "The chart appears after a few days")).font(.system(size: 12)).foregroundColor(soft).frame(maxWidth: .infinity)
                     Spacer()
                 }
                 HStack {
-                    Text("Début").font(.system(size: 9)).foregroundColor(soft)
+                    Text(tr("Début", "Start")).font(.system(size: 9)).foregroundColor(soft)
                     Spacer()
-                    Text("Dépensé \(money(s, s.dep))").font(.system(size: 9, weight: .medium)).foregroundColor(soft)
+                    Text(tr("Dépensé \(money(s, s.dep))", "Spent \(money(s, s.dep))")).font(.system(size: 9, weight: .medium)).foregroundColor(soft)
                     Spacer()
-                    Text("Fin").font(.system(size: 9)).foregroundColor(soft)
+                    Text(tr("Fin", "End")).font(.system(size: 9)).foregroundColor(soft)
                 }
             }
             .widgetURL(URL(string: "cleanbudget://open"))
@@ -616,7 +617,7 @@ struct CBCalView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("🗓️ \((s.calMonth ?? s.month).capitalized)").font(.system(size: 15, weight: .bold)).foregroundColor(ink)
                 Spacer()
-                Text("Dépensé \(money(s, s.dep))").font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundColor(soft)
+                Text(tr("Dépensé \(money(s, s.dep))", "Spent \(money(s, s.dep))")).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundColor(soft)
             }
             HStack(spacing: 5) {
                 ForEach(0..<7, id: \.self) { i in
@@ -646,11 +647,11 @@ struct CBCalView: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 4) {
-                Text("Moins").font(.system(size: 9)).foregroundColor(soft)
+                Text(tr("Moins", "Less")).font(.system(size: 9)).foregroundColor(soft)
                 ForEach(0..<5, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 3).fill(heat[i]).frame(width: 12, height: 12)
                 }
-                Text("Plus").font(.system(size: 9)).foregroundColor(soft)
+                Text(tr("Plus", "More")).font(.system(size: 9)).foregroundColor(soft)
                 Spacer()
                 Text("\(s.pet)").font(.system(size: 14))
             }
@@ -680,13 +681,13 @@ struct CBPerDayView: View {
         let v = s.perDay ?? "—"
         switch family {
         case .accessoryInline:
-            Text("\(s.pet) \(short(money(s, v)))/jour · reste \(short(money(s, s.solde)))")
+            Text(tr("\(s.pet) \(short(money(s, v)))/jour · reste \(short(money(s, s.solde)))", "\(s.pet) \(short(money(s, v)))/day · \(short(money(s, s.solde))) left"))
         case .accessoryCircular:
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
                     Text(short(money(s, v))).font(.system(size: 14, weight: .bold, design: .rounded)).minimumScaleFactor(0.5).lineLimit(1)
-                    Text("/ jour").font(.system(size: 9))
+                    Text(tr("/ jour", "/ day")).font(.system(size: 9))
                 }
                 .padding(4)
             }
@@ -699,11 +700,11 @@ struct CBPerDayView: View {
                     Image(systemName: "calendar").font(.system(size: 16, weight: .semibold)).foregroundColor(soft)
                 }
                 Spacer(minLength: 2)
-                Text("Tu peux dépenser").font(.system(size: 11, weight: .medium)).foregroundColor(soft)
+                Text(tr("Tu peux dépenser", "You can spend")).font(.system(size: 11, weight: .medium)).foregroundColor(soft)
                 Text(short(money(s, v)))
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .foregroundColor(ink).minimumScaleFactor(0.5).lineLimit(1)
-                Text("par jour").font(.system(size: 13, weight: .semibold)).foregroundColor(ink)
+                Text(tr("par jour", "a day")).font(.system(size: 13, weight: .semibold)).foregroundColor(ink)
                 Text(s.perNote ?? "").font(.system(size: 10)).foregroundColor(soft).lineLimit(2).minimumScaleFactor(0.8)
             }
             .widgetURL(URL(string: "cleanbudget://add"))
@@ -734,22 +735,22 @@ struct CBBillsView: View {
         case .accessoryRectangular:
             if let b = up.first {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Prochain prélèvement").font(.caption2)
+                    Text(tr("Prochain prélèvement", "Next payment")).font(.caption2)
                     Text(b.n).font(.headline).lineLimit(1)
                     Text("\(b.w) · \(money(s, b.a))").font(.caption2).opacity(0.8)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Prélèvements").font(.caption2)
-                    Text("Rien de prévu").font(.headline)
+                    Text(tr("Prélèvements", "Payments")).font(.caption2)
+                    Text(tr("Rien de prévu", "Nothing due")).font(.headline)
                 }
             }
         default:
             VStack(alignment: .leading, spacing: 7) {
-                Text("📅 Prochains prélèvements").font(.system(size: 13, weight: .semibold)).foregroundColor(soft)
+                Text(tr("📅 Prochains prélèvements", "📅 Upcoming payments")).font(.system(size: 13, weight: .semibold)).foregroundColor(soft)
                 if up.isEmpty {
                     Spacer()
-                    Text("Aucun prélèvement programmé.\nAjoute tes opérations récurrentes dans l’app.")
+                    Text(tr("Aucun prélèvement programmé.\nAjoute tes opérations récurrentes dans l’app.", "No payments scheduled.\nAdd your recurring payments in the app."))
                         .font(.system(size: 12)).foregroundColor(soft).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                     Spacer()
                 } else {
@@ -762,7 +763,7 @@ struct CBBillsView: View {
                             .frame(width: 28, height: 28)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(b.n).font(.system(size: 13, weight: .semibold)).foregroundColor(ink).lineLimit(1)
-                                Text(b.w).font(.system(size: 10)).foregroundColor(b.w == "Aujourd’hui" || b.w == "Demain" ? red : soft)
+                                Text(b.w).font(.system(size: 10)).foregroundColor(b.w == "Aujourd’hui" || b.w == "Demain" || b.w == "Today" || b.w == "Tomorrow" ? red : soft)
                             }
                             Spacer()
                             Text(money(s, b.a)).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundColor(ink).lineLimit(1)
@@ -813,7 +814,7 @@ struct CBDashView: View {
                 CBPetImage(e: e).frame(width: 70, height: 58)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(s.month.capitalized).font(.system(size: 12, weight: .semibold)).foregroundColor(soft)
-                    Text("Il te reste").font(.system(size: 11)).foregroundColor(soft)
+                    Text(tr("Il te reste", "Left to spend")).font(.system(size: 11)).foregroundColor(soft)
                     Text(money(s, s.solde)).font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundColor(s.soldeNeg && !s.hide ? red : ink).lineLimit(1).minimumScaleFactor(0.5)
                 }
@@ -824,9 +825,9 @@ struct CBDashView: View {
                 }
             }
             HStack(spacing: 6) {
-                CBDashTile(t: "Dépensé", v: money(s, s.dep))
-                CBDashTile(t: "Épargné", v: money(s, s.sav))
-                CBDashTile(t: "Par jour", v: short(money(s, s.perDay ?? "—")))
+                CBDashTile(t: tr("Dépensé", "Spent"), v: money(s, s.dep))
+                CBDashTile(t: tr("Épargné", "Saved"), v: money(s, s.sav))
+                CBDashTile(t: tr("Par jour", "Per day"), v: short(money(s, s.perDay ?? "—")))
             }
             if c.count >= 2 {
                 CBCurve(v: c, days: s.curveDays ?? c.count).frame(height: 52)

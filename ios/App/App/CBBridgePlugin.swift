@@ -43,6 +43,8 @@ public class CBBridgePlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         CBShared.defaults?.set(data, forKey: "summary")
+        // Langue choisie dans l'app : les widgets, Siri, la montre et les notifications natives la suivent
+        if let l = call.getString("lang"), l == "fr" || l == "en" { CBShared.defaults?.set(l, forKey: "lang") }
         WidgetCenter.shared.reloadAllTimelines()
         // Siri connaît les noms de tes catégories (« combien j'ai dépensé en Courses »)
         if #available(iOS 17.0, *) { CleanBudgetShortcuts.updateAppShortcutParameters() }
@@ -311,7 +313,7 @@ final class CBDuo {
         try await write(text)
         if let s = try? await existingShare() { return s }
         let share = CKShare(recordZoneID: z.zoneID)
-        share[CKShare.SystemFieldKey.title] = "Clean Budget – budget partagé" as CKRecordValue
+        share[CKShare.SystemFieldKey.title] = tr("Clean Budget – budget partagé", "Clean Budget – shared budget") as CKRecordValue
         share.publicPermission = .none
         let (saved, _) = try await container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
         if case .success(let s as CKShare)? = saved[share.recordID] { return s }
@@ -357,7 +359,7 @@ final class CBDuo {
 
 extension CBBridgePlugin: UICloudSharingControllerDelegate {
     public func cloudSharingController(_ csc: UICloudSharingController, failedToSaveShareWithError error: Error) {}
-    public func itemTitle(for csc: UICloudSharingController) -> String? { "Clean Budget – budget partagé" }
+    public func itemTitle(for csc: UICloudSharingController) -> String? { tr("Clean Budget – budget partagé", "Clean Budget – shared budget") }
     public func cloudSharingControllerDidStopSharing(_ csc: UICloudSharingController) {
         Task { await CBDuo.shared.leave(); self.notifyListeners("duoChanged", data: [:]) }
     }
