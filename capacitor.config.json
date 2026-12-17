@@ -5,6 +5,7 @@
   "backgroundColor": "#000000",
   "ios": {
     "contentInset": "never",
+    "handleApplicationNotifications": false,
     "backgroundColor": "#000000"
   },
   "plugins": {

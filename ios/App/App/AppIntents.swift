@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import WidgetKit
 
 private func euros(_ v: Double) -> String {
     let f = NumberFormatter()
@@ -38,6 +39,8 @@ struct AddExpenseIntent: AppIntent {
         if let n = note?.trimmingCharacters(in: .whitespaces), !n.isEmpty { op["n"] = n }
         if let c = category?.trimmingCharacters(in: .whitespaces), !c.isEmpty { op["c"] = c }
         CBShared.addPending(op)
+        CBShared.applySpend(a)
+        WidgetCenter.shared.reloadAllTimelines()
         var text = tr("Dépense de \(euros(a))", "Expense of \(euros(a))")
         if let n = op["n"] as? String { text += " (\(n))" }
         text += tr(" ajoutée à Clean Budget.", " added to Clean Budget.")
@@ -64,6 +67,42 @@ struct AddIncomeIntent: AppIntent {
         CBShared.addPending(op)
         let text = tr("Revenu de \(euros(a)) ajouté à Clean Budget.", "Income of \(euros(a)) added to Clean Budget.")
         return .result(dialog: "\(text)")
+    }
+}
+
+/// « Dis Siri, annule ma dernière dépense dans Clean Budget »
+@available(iOS 17.0, *)
+struct UndoExpenseIntent: AppIntent {
+    static var title: LocalizedStringResource = "Annuler ma dernière dépense"
+    static var description = IntentDescription("Retire la dernière dépense ajoutée, après confirmation. Elle reste 30 jours dans la corbeille de l'app.")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Confirmer", description: "Laisse vide pour que Siri te demande avant d'annuler")
+    var confirm: Bool?
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let o = CBShared.lastExpense() else {
+            return .result(dialog: "\(tr("Je ne trouve pas de dépense à annuler.", "I can’t find an expense to undo."))")
+        }
+        let s = CBShared.summary()
+        var what = o.n
+        if !(s?.hide ?? false) {
+            let m = CBShared.money(o.a, s?.cur)
+            what = o.n.isEmpty ? m : "\(o.n), \(m)"
+        } else if what.isEmpty {
+            what = tr("montant masqué", "amount hidden")
+        }
+        var yes = confirm ?? false
+        if confirm == nil {
+            let prompt = IntentDialog(stringLiteral: tr("Annuler ta dernière dépense : \(what) ?", "Undo your last expense: \(what)?"))
+            if let r = try? await $confirm.requestValue(prompt) { yes = r }
+        }
+        guard yes else {
+            return .result(dialog: "\(tr("D’accord, je n’ai rien changé.", "OK, I haven’t changed anything."))")
+        }
+        CBShared.undoExpense(o)
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result(dialog: "\(tr("C’est annulé : \(what).", "Done, undone: \(what)."))")
     }
 }
 
@@ -152,6 +191,10 @@ struct CleanBudgetShortcuts: AppShortcutsProvider {
             "Ajoute un revenu dans \(.applicationName)",
             "Nouveau revenu dans \(.applicationName)"
         ], shortTitle: "Ajouter un revenu", systemImageName: "plus.circle")
+        AppShortcut(intent: UndoExpenseIntent(), phrases: [
+            "Annule ma dernière dépense dans \(.applicationName)",
+            "Supprime ma dernière dépense dans \(.applicationName)"
+        ], shortTitle: "Annuler ma dernière dépense", systemImageName: "arrow.uturn.backward.circle")
         AppShortcut(intent: WeekSummaryIntent(), phrases: [
             "Résumé de ma semaine dans \(.applicationName)",
             "Ma semaine dans \(.applicationName)",

@@ -8,6 +8,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         CBWatch.shared.start()
+        CBNotif.shared.start()   // avant la fin du lancement : iOS peut réveiller l'app pour une réponse à une notification
         return true
     }
 

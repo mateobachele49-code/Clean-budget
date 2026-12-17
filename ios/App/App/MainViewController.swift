@@ -5,5 +5,6 @@ import Capacitor
 class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(CBBridgePlugin())
+        CBNotif.shared.router = bridge?.notificationRouter   // les autres notifications restent gérées par Capacitor
     }
 }

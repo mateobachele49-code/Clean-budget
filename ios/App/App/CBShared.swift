@@ -59,6 +59,9 @@ enum CBShared {
     struct Tip: Codable, Hashable { var t: String; var s: String }
     struct Pay: Codable, Hashable { var d: Int; var p: Double; var paie: Bool }
 
+    /// Dernières dépenses ajoutées, pour « annule ma dernière dépense ».
+    struct LastOp: Codable, Hashable { var id: String; var n: String; var a: Double; var t: Bool; var m: Bool }   // t : aujourd'hui, m : compte dans le mois
+
     /// Ce qu'il faut pour ranger un paiement Apple Pay sans ouvrir l'app.
     struct AP: Codable {
         var cats: [APCat]
@@ -120,6 +123,7 @@ enum CBShared {
         var wst: String?         // style des widgets : "app" (noir / blanc) ou "pet" (couleurs de la mascotte)
         var wkSay: String?       // phrase « Résumé de ma semaine » lue par Siri
         var lang: String?        // langue de l'app : "fr" ou "en"
+        var lasts: [LastOp]?     // dernières dépenses, la plus récente en premier
     }
 
     /// Exemple affiché dans la galerie des widgets et pendant le chargement.
@@ -198,6 +202,63 @@ enum CBShared {
             list.append(["fix": pid, "cid": cat])
         }
         defaults?.set(list, forKey: "pending")
+    }
+
+    /// Montant donné après coup pour un paiement reçu sans montant. Renvoie false s'il était déjà complété.
+    static func setPendingAmount(_ pid: String, _ amount: Double) -> Bool {
+        var list = defaults?.array(forKey: "pending") as? [[String: Any]] ?? []
+        if let i = list.firstIndex(where: { $0["pid"] as? String == pid }) {
+            guard list[i]["inc"] != nil else { return false }
+            list[i]["a"] = amount
+            list[i].removeValue(forKey: "inc")
+        } else {
+            if list.contains(where: { $0["amt"] as? String == pid }) { return false }
+            list.append(["amt": pid, "a": amount])
+        }
+        defaults?.set(list, forKey: "pending")
+        return true
+    }
+
+    /// Met à jour le solde affiché par les widgets sans attendre l'ouverture de l'app (montant négatif = dépense annulée).
+    static func applySpend(_ a: Double, month: Bool = true, today: Bool = true) {
+        guard var cur = summary(), let raw = cur.soldeRaw else { return }
+        let nv = raw - a
+        cur.soldeRaw = nv
+        cur.solde = money(nv, cur.cur)
+        cur.soldeNeg = nv < 0
+        if month, let d = cur.depRaw {
+            cur.depRaw = d + a
+            cur.dep = money(d + a, cur.cur)
+        }
+        if today, let ls = cur.liveS { cur.liveS = max(0, ls + a) }
+        save(cur)
+    }
+
+    /// Dernière dépense : d'abord celles qui attendent l'ouverture de l'app, puis celles déjà dans l'app.
+    static func lastExpense() -> LastOp? {
+        let list = defaults?.array(forKey: "pending") as? [[String: Any]] ?? []
+        if let op = list.last(where: { $0["t"] as? String == "e" && ($0["a"] as? Double ?? 0) > 0 }) {
+            let at = Date(timeIntervalSince1970: op["at"] as? Double ?? Date().timeIntervalSince1970)
+            return LastOp(id: "", n: op["n"] as? String ?? "", a: op["a"] as? Double ?? 0, t: Calendar.current.isDateInToday(at), m: true)
+        }
+        return summary()?.lasts?.first
+    }
+
+    /// Annule la dépense donnée par lastExpense() (id vide = encore en attente).
+    static func undoExpense(_ o: LastOp) {
+        var list = defaults?.array(forKey: "pending") as? [[String: Any]] ?? []
+        if o.id.isEmpty {
+            guard let i = list.lastIndex(where: { $0["t"] as? String == "e" && $0["a"] as? Double == o.a }) else { return }
+            list.remove(at: i)
+        } else {
+            list.append(["del": o.id])
+            if var cur = summary() {
+                cur.lasts = cur.lasts?.filter { $0.id != o.id }
+                save(cur)
+            }
+        }
+        defaults?.set(list, forKey: "pending")
+        applySpend(-o.a, month: o.m, today: o.t)
     }
 
     /// Dossier partagé où l'app dépose les images de la mascotte.

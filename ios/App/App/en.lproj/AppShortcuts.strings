@@ -6,6 +6,8 @@
 "Note une dépense dans ${applicationName}" = "Log an expense in ${applicationName}";
 "Ajoute un revenu dans ${applicationName}" = "Add income in ${applicationName}";
 "Nouveau revenu dans ${applicationName}" = "New income in ${applicationName}";
+"Annule ma dernière dépense dans ${applicationName}" = "Undo my last expense in ${applicationName}";
+"Supprime ma dernière dépense dans ${applicationName}" = "Delete my last expense in ${applicationName}";
 "Résumé de ma semaine dans ${applicationName}" = "My weekly summary in ${applicationName}";
 "Ma semaine dans ${applicationName}" = "My week in ${applicationName}";
 "Combien j'ai dépensé cette semaine dans ${applicationName}" = "How much have I spent this week in ${applicationName}";

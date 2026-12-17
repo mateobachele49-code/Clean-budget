@@ -1,4 +1,6 @@
 import AppIntents
+import Capacitor
+import UIKit
 import Foundation
 import WidgetKit
 import UserNotifications
@@ -40,12 +42,14 @@ enum CBApplePay {
     }
 
     /// Notification de l'app (remplace la bulle de Raccourcis, peu lisible).
-    static func notify(title: String, subtitle: String, body: String, id: String, loud: Bool = false) async {
+    static func notify(title: String, subtitle: String, body: String, id: String, loud: Bool = false, category: String = "", info: [String: String] = [:]) async {
         let c = UNMutableNotificationContent()
         c.title = title
         if !subtitle.isEmpty { c.subtitle = subtitle }
         c.body = body
         c.threadIdentifier = "cb-applepay"
+        c.categoryIdentifier = category
+        c.userInfo = info
         if loud { c.sound = .default }
         if #available(iOS 15.0, *) { c.interruptionLevel = .active; c.relevanceScore = loud ? 1 : 0.5 }
         let req = UNNotificationRequest(identifier: "\(id)-\(Int(Date().timeIntervalSince1970 * 1000))", content: c, trigger: nil)
@@ -72,6 +76,118 @@ enum CBApplePay {
         }
         d?.set(["s": sig, "at": now], forKey: "apLast")
         return false
+    }
+}
+
+// MARK: - Répondre depuis la notification (montant ou catégorie), sans ouvrir l'app
+
+final class CBNotif: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = CBNotif()
+    /// Gestion d'origine de Capacitor, pour toutes les autres notifications (rappels…)
+    weak var router: NotificationRouter?
+
+    private static let amt = "cb-amt"
+    private static let pick = "cb-cat:"
+
+    func start() { UNUserNotificationCenter.current().delegate = self }
+
+    private static func register(_ c: UNNotificationCategory) async {
+        let center = UNUserNotificationCenter.current()
+        var all = await center.notificationCategories()
+        if all.count > 40 { all = [] }
+        all = all.filter { $0.identifier != c.identifier }
+        all.insert(c)
+        center.setNotificationCategories(all)
+    }
+
+    /// Champ « montant » pour un paiement reçu sans montant.
+    static func amountCategory() async -> String {
+        let id = "cb-ap-amount"
+        let a = UNTextInputNotificationAction(identifier: amt, title: tr("Ajouter le montant", "Enter the amount"), options: [],
+                                              textInputButtonTitle: tr("Ajouter", "Add"), textInputPlaceholder: tr("12,50", "12.50"))
+        await register(UNNotificationCategory(identifier: id, actions: [a], intentIdentifiers: [], options: []))
+        return id
+    }
+
+    /// Boutons pour changer la catégorie : les 4 où tu dépenses le plus, sauf celle déjà choisie.
+    static func pickCategory(excluding cid: String?) async -> String {
+        guard let s = CBShared.summary(), let cats = s.ap?.cats, !cats.isEmpty else { return "" }
+        var spent: [String: Double] = [:]
+        for c in s.catsAll ?? [] { if let i = c.id { spent[i] = c.vr ?? 0 } }
+        let top = cats.enumerated()
+            .filter { $0.element.id != cid }
+            .sorted { (x, y) -> Bool in
+                let a = spent[x.element.id] ?? 0, b = spent[y.element.id] ?? 0
+                return a == b ? x.offset < y.offset : a > b
+            }
+            .prefix(4).map { $0.element }
+        guard !top.isEmpty else { return "" }
+        let id = "cb-ap-cat-" + top.map { $0.id }.joined(separator: "-")
+        let actions = top.map { UNNotificationAction(identifier: pick + $0.id, title: "\($0.ic ?? "") \($0.n)".trimmingCharacters(in: .whitespaces), options: []) }
+        await register(UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [], options: []))
+        return id
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        if let r = router { r.userNotificationCenter(center, willPresent: notification, withCompletionHandler: completionHandler) }
+        else { completionHandler([.banner, .list, .sound]) }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let info = response.notification.request.content.userInfo
+        let pid = info["pid"] as? String ?? ""
+        let shop = info["shop"] as? String ?? ""
+        let cid = info["cid"] as? String ?? ""
+        let action = response.actionIdentifier
+        if action == CBNotif.amt, !pid.isEmpty {
+            let text = (response as? UNTextInputNotificationResponse)?.userText ?? ""
+            Task {
+                await CBNotif.complete(pid: pid, shop: shop, cid: cid, text: text)
+                await CBNotif.finish(completionHandler)
+            }
+        } else if action.hasPrefix(CBNotif.pick), !pid.isEmpty {
+            let c = String(action.dropFirst(CBNotif.pick.count))
+            CBShared.setPendingCategory(pid, c)
+            if !shop.isEmpty { CBApplePay.learn(shop, c) }
+            Task { await CBNotif.finish(completionHandler) }
+        } else if let r = router {
+            r.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler)
+        } else {
+            completionHandler()
+        }
+    }
+
+    /// App au premier plan : la page récupère le changement tout de suite. Sinon elle le fera à l'ouverture.
+    @MainActor private static func finish(_ done: () -> Void) {
+        if UIApplication.shared.applicationState == .active {
+            NotificationCenter.default.post(name: CBWatch.pendingNote, object: nil)
+        }
+        done()
+    }
+
+    private static func complete(pid: String, shop: String, cid: String, text: String) async {
+        let info = ["pid": pid, "shop": shop, "cid": cid]
+        guard let a = CBApplePay.parse(text) else {
+            await CBApplePay.notify(title: tr("Montant non reconnu", "Amount not recognised"), subtitle: shop, body: tr("Garde le doigt ici et tape juste un nombre, par exemple 12,50.", "Press and hold, then type just a number, like 12.50."), id: "cb-ap-inc", loud: true, category: await amountCategory(), info: info)
+            return
+        }
+        guard CBShared.setPendingAmount(pid, a) else { return }   // déjà complété
+        CBShared.applySpend(a)
+        WidgetCenter.shared.reloadAllTimelines()
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) { await CBLive.addSpent(a) }
+        #endif
+        let s = CBShared.summary()
+        let cat = s?.ap?.cats.first(where: { $0.id == cid })
+        let sub = cat.map { "\($0.ic ?? "") \($0.n)".trimmingCharacters(in: .whitespaces) } ?? tr("❓ Choisis la catégorie en gardant le doigt ici", "❓ Press and hold to pick a category")
+        let hide = s?.hide ?? false
+        let title = hide ? tr("Dépense enregistrée", "Expense saved") : "−\(CBShared.money(a, s?.cur))" + (shop.isEmpty ? "" : " · \(shop)")
+        var body = ""
+        if hide { body = tr("Montants masqués", "Amounts hidden") }
+        else if let s = s, s.soldeRaw != nil { body = tr("Il te reste \(s.solde)", "\(s.solde) left") }
+        await CBApplePay.notify(title: title, subtitle: sub, body: body, id: "cb-ap", category: await pickCategory(excluding: cid), info: info)
     }
 }
 
@@ -118,7 +234,7 @@ struct ApplePayIntent: AppIntent {
             if let c = category?.id ?? CBApplePay.guess(shop, CBShared.summary()?.ap) { inc["cid"] = c }
             if let c = card?.trimmingCharacters(in: .whitespaces), !c.isEmpty { inc["card"] = c }
             CBShared.addPending(inc)
-            await CBApplePay.notify(title: tr("Paiement à compléter", "Payment to complete"), subtitle: shop, body: tr("Le montant n’est pas arrivé (réseau faible ?). Ouvre Clean Budget pour l’ajouter.", "The amount didn’t come through (weak signal?). Open Clean Budget to add it."), id: "cb-ap-inc", loud: true)
+            await CBApplePay.notify(title: tr("Paiement à compléter", "Payment to complete"), subtitle: shop, body: tr("Le montant n’est pas arrivé (réseau faible ?). Garde le doigt ici pour le noter, ou ouvre l’app.", "The amount didn’t come through (weak signal?). Press and hold to enter it, or open the app."), id: "cb-ap-inc", loud: true, category: await CBNotif.amountCategory(), info: ["pid": pid, "shop": shop, "cid": inc["cid"] as? String ?? ""])
             return .result()
         }
         if CBApplePay.isDuplicate(a, shop) {
@@ -200,16 +316,18 @@ struct ApplePayIntent: AppIntent {
         #endif
         // Une seule notification, claire : montant et commerçant, catégorie, puis ce qu'il reste
         let cat = ap?.cats.first(where: { $0.id == catId })
+        let act = await CBNotif.pickCategory(excluding: catId)
+        let info = ["pid": pid, "shop": shop, "cid": catId ?? ""]
         let hide = s?.hide ?? false
         if hide {
-            await CBApplePay.notify(title: tr("Dépense enregistrée", "Expense saved"), subtitle: cat.map { "\($0.ic ?? "") \($0.n)".trimmingCharacters(in: .whitespaces) } ?? "", body: tr("Montants masqués", "Amounts hidden"), id: "cb-ap")
+            await CBApplePay.notify(title: tr("Dépense enregistrée", "Expense saved"), subtitle: cat.map { "\($0.ic ?? "") \($0.n)".trimmingCharacters(in: .whitespaces) } ?? "", body: tr("Montants masqués", "Amounts hidden"), id: "cb-ap", category: act, info: info)
         } else {
             let title = shop.isEmpty ? "−\(CBShared.money(a, s?.cur))" : "−\(CBShared.money(a, s?.cur)) · \(shop)"
             let sub = cat.map { "\($0.ic ?? "") \($0.n)".trimmingCharacters(in: .whitespaces) } ?? tr("❓ Catégorie à vérifier dans l’app", "❓ Check the category in the app")
             var lines: [String] = []
             if let m = alert { lines.append(m) } else if let l = limLine { lines.append(l) }
             if let s = s, s.soldeRaw != nil { lines.append(tr("Il te reste \(s.solde)", "\(s.solde) left")) }
-            await CBApplePay.notify(title: title, subtitle: sub, body: lines.joined(separator: "\n"), id: "cb-ap", loud: alert != nil)
+            await CBApplePay.notify(title: title, subtitle: sub, body: lines.joined(separator: "\n"), id: "cb-ap", loud: alert != nil, category: act, info: info)
         }
         return .result()
     }

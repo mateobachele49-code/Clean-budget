@@ -20,6 +20,10 @@
 "Ajouter un revenu" = "Add income";
 "Ajoute un revenu dans Clean Budget, sans ouvrir l'app." = "Adds income to Clean Budget without opening the app.";
 "Origine du revenu (facultatif)" = "Where the income came from (optional)";
+"Annuler ma dernière dépense" = "Undo my last expense";
+"Retire la dernière dépense ajoutée, après confirmation. Elle reste 30 jours dans la corbeille de l'app." = "Removes the last expense added, after you confirm. It stays in the app’s bin for 30 days.";
+"Confirmer" = "Confirm";
+"Laisse vide pour que Siri te demande avant d'annuler" = "Leave empty so Siri asks before undoing";
 "Mon solde" = "My balance";
 "Te dit ce qu'il te reste à dépenser ce mois-ci." = "Tells you how much you have left to spend this month.";
 "Résumé de ma semaine" = "My weekly summary";
