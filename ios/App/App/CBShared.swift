@@ -189,6 +189,17 @@ enum CBShared {
         defaults?.set(list, forKey: "pending")
     }
 
+    /// Catégorie choisie après coup pour un paiement déjà enregistré (même si l'app l'a déjà récupéré).
+    static func setPendingCategory(_ pid: String, _ cat: String) {
+        var list = defaults?.array(forKey: "pending") as? [[String: Any]] ?? []
+        if let i = list.firstIndex(where: { $0["pid"] as? String == pid }) {
+            list[i]["cid"] = cat
+        } else {
+            list.append(["fix": pid, "cid": cat])
+        }
+        defaults?.set(list, forKey: "pending")
+    }
+
     /// Dossier partagé où l'app dépose les images de la mascotte.
     static func fileURL(_ name: String) -> URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appendingPathComponent(name)

@@ -114,8 +114,10 @@
   /* ---------- Opérations ajoutées par Siri / Raccourcis pendant que l'app était fermée ---------- */
   async function takePending() {
     if (!CB || typeof cbAddOps != "function") return;
+    if ((typeof DEMO != "undefined" && DEMO) || typeof S == "undefined" || !S || !Array.isArray(S.tx)) return;   // démo ou données pas encore chargées : on laisse les paiements en attente
     try { var r = await CB.takePending(); if (r && r.ops && r.ops.length) cbAddOps(r.ops); if (r && r.openAdd && typeof cbOpenUrl == "function") cbOpenUrl("cleanbudget://add"); } catch (e) {}
   }
+  window.__takePending = takePending;
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { setTimeout(takePending, 400); widgetSync(); } });
   try { if (CB && CB.addListener) CB.addListener("pending", function () { takePending(); }); } catch (e) {}
   setTimeout(function () { takePending(); widgetSync(); }, 3200);   // après l’animation de démarrage, pour qu’elle reste fluide

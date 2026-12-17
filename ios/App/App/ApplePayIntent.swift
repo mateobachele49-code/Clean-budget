@@ -84,7 +84,7 @@ struct ApplePayIntent: AppIntent {
     static var openAppWhenRun: Bool = false
 
     @Parameter(title: "Montant", description: "Le Montant de la transaction")
-    var amount: String
+    var amount: String?      // facultatif : sans réseau, iOS lance l’automatisation sans montant
 
     @Parameter(title: "Commerçant", description: "Le Commerçant de la transaction")
     var merchant: String?
@@ -107,11 +107,20 @@ struct ApplePayIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        guard let a = CBApplePay.parse(amount) else {
-            await CBApplePay.notify(title: tr("Montant non reconnu", "Amount not recognised"), subtitle: tr("« \(amount) »", "“\(amount)”"), body: tr("Vérifie dans Raccourcis que Montant vient bien de la Transaction.", "Check in Shortcuts that Amount comes from the Transaction."), id: "cb-ap-err")
+        let shop = (merchant ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let pid = UUID().uuidString
+        guard let a = CBApplePay.parse(amount ?? "") else {
+            // Réseau faible : le détail du paiement n'est pas arrivé. On garde le paiement, l'app demandera le montant.
+            if CBApplePay.isDuplicate(0, shop) { return .result() }
+            var inc: [String: Any] = ["t": "e", "a": 0.0, "inc": 1, "pid": pid, "at": Date().timeIntervalSince1970, "src": "ap"]
+            if !shop.isEmpty { inc["n"] = shop }
+            if let c = comment?.trimmingCharacters(in: .whitespacesAndNewlines), !c.isEmpty { inc["cm"] = c }
+            if let c = category?.id ?? CBApplePay.guess(shop, CBShared.summary()?.ap) { inc["cid"] = c }
+            if let c = card?.trimmingCharacters(in: .whitespaces), !c.isEmpty { inc["card"] = c }
+            CBShared.addPending(inc)
+            await CBApplePay.notify(title: tr("Paiement à compléter", "Payment to complete"), subtitle: shop, body: tr("Le montant n’est pas arrivé (réseau faible ?). Ouvre Clean Budget pour l’ajouter.", "The amount didn’t come through (weak signal?). Open Clean Budget to add it."), id: "cb-ap-inc", loud: true)
             return .result()
         }
-        let shop = (merchant ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if CBApplePay.isDuplicate(a, shop) {
             return .result()
         }
@@ -122,21 +131,12 @@ struct ApplePayIntent: AppIntent {
         // 1. catégorie choisie dans le raccourci, 2. devinée, 3. demandée si besoin
         var catId = category?.id
         let guessed = catId == nil ? CBApplePay.guess(shop, ap) : nil
-        if catId == nil, ask == 2 || (ask == 1 && guessed == nil), !(ap?.cats.isEmpty ?? true) {
-            let question = shop.isEmpty ? tr("Dans quelle catégorie ranger \(CBShared.money(a, s?.cur)) ?", "Which category should \(CBShared.money(a, s?.cur)) go in?")
-                                        : tr("Dans quelle catégorie ranger \(shop) ?", "Which category should \(shop) go in?")
-            let prompt = IntentDialog(stringLiteral: question)
-            if let picked = try? await $category.requestValue(prompt) {
-                catId = picked.id
-                if !shop.isEmpty { CBApplePay.learn(shop, picked.id) }
-            }
-        }
-        if catId == nil { catId = guessed }
 
-        var op: [String: Any] = ["t": "e", "a": a, "at": Date().timeIntervalSince1970, "src": "ap"]
+        // Le paiement est enregistré AVANT de poser la question : sans réponse, il n'est pas perdu
+        var op: [String: Any] = ["t": "e", "a": a, "pid": pid, "at": Date().timeIntervalSince1970, "src": "ap"]
         if !shop.isEmpty { op["n"] = shop }
         if let c = comment?.trimmingCharacters(in: .whitespacesAndNewlines), !c.isEmpty { op["cm"] = c }
-        if let c = catId { op["cid"] = c }
+        if let c = catId ?? guessed { op["cid"] = c }
         if let c = card?.trimmingCharacters(in: .whitespaces), !c.isEmpty { op["card"] = c }
         CBShared.addPending(op)
 
@@ -155,6 +155,19 @@ struct ApplePayIntent: AppIntent {
             s = cur
             WidgetCenter.shared.reloadAllTimelines()
         }
+
+        if catId == nil, ask == 2 || (ask == 1 && guessed == nil), !(ap?.cats.isEmpty ?? true) {
+            let question = shop.isEmpty ? tr("Dans quelle catégorie ranger \(CBShared.money(a, s?.cur)) ?", "Which category should \(CBShared.money(a, s?.cur)) go in?")
+                                        : tr("Dans quelle catégorie ranger \(shop) ?", "Which category should \(shop) go in?")
+            let prompt = IntentDialog(stringLiteral: question)
+            if let picked = try? await $category.requestValue(prompt) {
+                catId = picked.id
+                CBShared.setPendingCategory(pid, picked.id)
+                if !shop.isEmpty { CBApplePay.learn(shop, picked.id) }
+            }
+        }
+        if catId == nil { catId = guessed }
+        s = CBShared.summary() ?? s   // l'app a pu être ouverte pendant la question
 
         // Alerte de plafond : la catégorie vient de passer le seuil (80 % par défaut) ou son plafond
         var alert: String? = nil
