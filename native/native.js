@@ -115,7 +115,7 @@
   async function takePending() {
     if (!CB || typeof cbAddOps != "function") return;
     if ((typeof DEMO != "undefined" && DEMO) || typeof S == "undefined" || !S || !Array.isArray(S.tx)) return;   // démo ou données pas encore chargées : on laisse les paiements en attente
-    try { var r = await CB.takePending(); if (r && r.ops && r.ops.length) cbAddOps(r.ops); if (r && r.openAdd && typeof cbOpenUrl == "function") cbOpenUrl("cleanbudget://add"); } catch (e) {}
+    try { var r = await CB.takePending(); if (r && Array.isArray(r.log)) window.__apLog = r.log; if (r && r.ops && r.ops.length) cbAddOps(r.ops); if (r && r.openAdd && typeof cbOpenUrl == "function") cbOpenUrl("cleanbudget://add"); } catch (e) {}
   }
   window.__takePending = takePending;
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { setTimeout(takePending, 400); widgetSync(); } });

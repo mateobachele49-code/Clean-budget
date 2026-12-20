@@ -200,7 +200,7 @@ struct ApplePayIntent: AppIntent {
     static var openAppWhenRun: Bool = false
 
     @Parameter(title: "Montant", description: "Le Montant de la transaction")
-    var amount: String?      // facultatif : sans réseau, iOS lance l’automatisation sans montant
+    var amount: String       // même forme qu’avant la v9.18 : ton automatisation Raccourcis reste branchée
 
     @Parameter(title: "Commerçant", description: "Le Commerçant de la transaction")
     var merchant: String?
@@ -225,7 +225,8 @@ struct ApplePayIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let shop = (merchant ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let pid = UUID().uuidString
-        guard let a = CBApplePay.parse(amount ?? "") else {
+        CBShared.logRun(tr("Reçu de Raccourcis", "Received from Shortcuts") + " · « \(amount) »" + (shop.isEmpty ? "" : " · \(shop)"))
+        guard let a = CBApplePay.parse(amount) else {
             // Réseau faible : le détail du paiement n'est pas arrivé. On garde le paiement, l'app demandera le montant.
             if CBApplePay.isDuplicate(0, shop) { return .result() }
             var inc: [String: Any] = ["t": "e", "a": 0.0, "inc": 1, "pid": pid, "at": Date().timeIntervalSince1970, "src": "ap"]
@@ -234,10 +235,12 @@ struct ApplePayIntent: AppIntent {
             if let c = category?.id ?? CBApplePay.guess(shop, CBShared.summary()?.ap) { inc["cid"] = c }
             if let c = card?.trimmingCharacters(in: .whitespaces), !c.isEmpty { inc["card"] = c }
             CBShared.addPending(inc)
+            CBShared.logRun(tr("Montant absent : gardé « à compléter »", "No amount: kept as “to complete”"))
             await CBApplePay.notify(title: tr("Paiement à compléter", "Payment to complete"), subtitle: shop, body: tr("Le montant n’est pas arrivé (réseau faible ?). Garde le doigt ici pour le noter, ou ouvre l’app.", "The amount didn’t come through (weak signal?). Press and hold to enter it, or open the app."), id: "cb-ap-inc", loud: true, category: await CBNotif.amountCategory(), info: ["pid": pid, "shop": shop, "cid": inc["cid"] as? String ?? ""])
             return .result()
         }
         if CBApplePay.isDuplicate(a, shop) {
+            CBShared.logRun(tr("Ignoré : déjà reçu il y a moins de 90 s", "Skipped: already received under 90 s ago"))
             return .result()
         }
         var s = CBShared.summary()
@@ -255,6 +258,7 @@ struct ApplePayIntent: AppIntent {
         if let c = catId ?? guessed { op["cid"] = c }
         if let c = card?.trimmingCharacters(in: .whitespaces), !c.isEmpty { op["card"] = c }
         CBShared.addPending(op)
+        CBShared.logRun(tr("Dépense ajoutée : \(CBShared.money(a, s?.cur))", "Expense added: \(CBShared.money(a, s?.cur))"))
 
         // Widgets à jour tout de suite, sans attendre l'ouverture de l'app
         if var cur = s, let raw = cur.soldeRaw {

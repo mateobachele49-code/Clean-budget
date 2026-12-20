@@ -74,7 +74,7 @@ public class CBBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         let openAdd = d?.bool(forKey: "openAdd") ?? false
         d?.removeObject(forKey: "pending")
         d?.removeObject(forKey: "openAdd")
-        call.resolve(["ops": list, "openAdd": openAdd])
+        call.resolve(["ops": list, "openAdd": openAdd, "log": d?.array(forKey: "apLog") ?? []])
     }
 
     private func icloudDocs() -> URL? {

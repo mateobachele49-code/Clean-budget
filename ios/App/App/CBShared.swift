@@ -261,6 +261,14 @@ enum CBShared {
         applySpend(-o.a, month: o.m, today: o.t)
     }
 
+    /// Journal des derniers passages de l'automatisation Apple Pay (affiché dans les réglages de l'app).
+    static func logRun(_ text: String) {
+        var l = defaults?.array(forKey: "apLog") as? [[String: Any]] ?? []
+        l.append(["at": Date().timeIntervalSince1970, "m": text])
+        if l.count > 30 { l.removeFirst(l.count - 30) }
+        defaults?.set(l, forKey: "apLog")
+    }
+
     /// Dossier partagé où l'app dépose les images de la mascotte.
     static func fileURL(_ name: String) -> URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appendingPathComponent(name)
