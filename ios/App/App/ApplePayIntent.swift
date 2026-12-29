@@ -71,7 +71,7 @@ enum CBApplePay {
         let sig = "\(amount)|\(CBShared.key(merchant))"
         let d = CBShared.defaults
         if let last = d?.dictionary(forKey: "apLast"), last["s"] as? String == sig,
-           let at = last["at"] as? Double, now - at < 90 {
+           let at = last["at"] as? Double, now - at < 30 {
             return true
         }
         d?.set(["s": sig, "at": now], forKey: "apLast")
@@ -240,7 +240,7 @@ struct ApplePayIntent: AppIntent {
             return .result()
         }
         if CBApplePay.isDuplicate(a, shop) {
-            CBShared.logRun(tr("Ignoré : déjà reçu il y a moins de 90 s", "Skipped: already received under 90 s ago"))
+            CBShared.logRun(tr("Ignoré : déjà reçu il y a moins de 30 s", "Skipped: already received under 30 s ago"))
             return .result()
         }
         var s = CBShared.summary()

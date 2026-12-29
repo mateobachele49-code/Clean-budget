@@ -186,34 +186,69 @@ enum CBShared {
         return try? JSONDecoder().decode(Summary.self, from: d)
     }
 
+    /// La file d'attente est lue et modifiée depuis plusieurs tâches (automatisation, Siri, montre, page) : une à la fois.
+    private static let lock = NSRecursiveLock()
+
+    private static func keyed(_ op: [String: Any]) -> [String: Any] {
+        var o = op
+        if o["k"] == nil { o["k"] = UUID().uuidString }
+        if o["pid"] == nil, o["t"] != nil { o["pid"] = UUID().uuidString }
+        return o
+    }
+
+    /// Opérations en attente, sans les retirer.
+    static func pendingOps() -> [[String: Any]] {
+        lock.lock(); defer { lock.unlock() }
+        let list = defaults?.array(forKey: "pending") as? [[String: Any]] ?? []
+        guard list.contains(where: { $0["k"] == nil }) else { return list }
+        let out = list.map(keyed)
+        defaults?.set(out, forKey: "pending")
+        return out
+    }
+
+    static func ackPending(_ ids: Set<String>) {
+        lock.lock(); defer { lock.unlock() }
+        let list = defaults?.array(forKey: "pending") as? [[String: Any]] ?? []
+        let rest = list.filter { !ids.contains($0["k"] as? String ?? "") }
+        if rest.isEmpty { defaults?.removeObject(forKey: "pending") } else { defaults?.set(rest, forKey: "pending") }
+    }
+
     /// Opération ajoutée par Siri, un Raccourci ou un widget, récupérée par l'app à la prochaine ouverture.
+    /// Chaque opération a une clé « k » : elle reste en attente tant que l'app n'a pas confirmé l'avoir enregistrée.
     static func addPending(_ op: [String: Any]) {
+        lock.lock(); defer { lock.unlock() }
         var list = defaults?.array(forKey: "pending") as? [[String: Any]] ?? []
-        list.append(op)
+        list.append(keyed(op))
         defaults?.set(list, forKey: "pending")
     }
 
     /// Catégorie choisie après coup pour un paiement déjà enregistré (même si l'app l'a déjà récupéré).
     static func setPendingCategory(_ pid: String, _ cat: String) {
+        lock.lock(); defer { lock.unlock() }
         var list = defaults?.array(forKey: "pending") as? [[String: Any]] ?? []
         if let i = list.firstIndex(where: { $0["pid"] as? String == pid }) {
             list[i]["cid"] = cat
+            list[i]["k"] = UUID().uuidString   // modifiée : l'ancienne confirmation ne doit pas la retirer
+            list[i]["rev"] = 1
         } else {
-            list.append(["fix": pid, "cid": cat])
+            list.append(keyed(["fix": pid, "cid": cat]))
         }
         defaults?.set(list, forKey: "pending")
     }
 
     /// Montant donné après coup pour un paiement reçu sans montant. Renvoie false s'il était déjà complété.
     static func setPendingAmount(_ pid: String, _ amount: Double) -> Bool {
+        lock.lock(); defer { lock.unlock() }
         var list = defaults?.array(forKey: "pending") as? [[String: Any]] ?? []
         if let i = list.firstIndex(where: { $0["pid"] as? String == pid }) {
             guard list[i]["inc"] != nil else { return false }
             list[i]["a"] = amount
             list[i].removeValue(forKey: "inc")
+            list[i]["k"] = UUID().uuidString   // modifiée : l'ancienne confirmation ne doit pas la retirer
+            list[i]["rev"] = 1
         } else {
             if list.contains(where: { $0["amt"] as? String == pid }) { return false }
-            list.append(["amt": pid, "a": amount])
+            list.append(keyed(["amt": pid, "a": amount]))
         }
         defaults?.set(list, forKey: "pending")
         return true
@@ -246,12 +281,13 @@ enum CBShared {
 
     /// Annule la dépense donnée par lastExpense() (id vide = encore en attente).
     static func undoExpense(_ o: LastOp) {
+        lock.lock(); defer { lock.unlock() }
         var list = defaults?.array(forKey: "pending") as? [[String: Any]] ?? []
         if o.id.isEmpty {
             guard let i = list.lastIndex(where: { $0["t"] as? String == "e" && $0["a"] as? Double == o.a }) else { return }
             list.remove(at: i)
         } else {
-            list.append(["del": o.id])
+            list.append(keyed(["del": o.id]))
             if var cur = summary() {
                 cur.lasts = cur.lasts?.filter { $0.id != o.id }
                 save(cur)

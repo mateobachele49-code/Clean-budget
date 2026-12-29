@@ -112,10 +112,31 @@
     } catch (e) {}
   }
   /* ---------- Opérations ajoutées par Siri / Raccourcis pendant que l'app était fermée ---------- */
+  var TP = { busy: false, again: false };
+  /* L'iPhone garde chaque opération jusqu'à cette confirmation : on ne la donne qu'une fois l'opération
+     relue dans la copie enregistrée. App fermée entre-temps : elle sera redonnée à la prochaine ouverture. */
+  async function ackOps(ops) {
+    if (!CB.ackPending) return;
+    var js = "";
+    try { if (useIDB) js = await idbGet("state") || ""; } catch (e) {}
+    if (!js) { try { js = localStorage.getItem("argent2") || ""; } catch (e) {} }
+    var bad = window.__cbBad || [];
+    var ids = ops.filter(function (o) {
+      if (!o.k) return false;
+      if (!o.pid) return true;
+      if (bad.indexOf(o.pid) >= 0) return false;
+      var here = S.tx.concat(S.apx || []).some(function (x) { return x.apid === o.pid; });
+      return !here || js.indexOf(o.pid) >= 0;
+    }).map(function (o) { return o.k; });
+    if (ids.length) await CB.ackPending({ ids: ids });
+  }
   async function takePending() {
     if (!CB || typeof cbAddOps != "function") return;
     if ((typeof DEMO != "undefined" && DEMO) || typeof S == "undefined" || !S || !Array.isArray(S.tx)) return;   // démo ou données pas encore chargées : on laisse les paiements en attente
-    try { var r = await CB.takePending(); if (r && Array.isArray(r.log)) window.__apLog = r.log; if (r && r.ops && r.ops.length) cbAddOps(r.ops); if (r && r.openAdd && typeof cbOpenUrl == "function") cbOpenUrl("cleanbudget://add"); } catch (e) {}
+    if (TP.busy) { TP.again = true; return; }
+    TP.busy = true;
+    try { var r = await CB.takePending(); if (r && Array.isArray(r.log)) window.__apLog = r.log; if (r && r.ops && r.ops.length) { cbAddOps(r.ops); await ackOps(r.ops); } if (r && r.openAdd && typeof cbOpenUrl == "function") cbOpenUrl("cleanbudget://add"); } catch (e) {}
+    finally { TP.busy = false; if (TP.again) { TP.again = false; setTimeout(takePending, 200); } }
   }
   window.__takePending = takePending;
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { setTimeout(takePending, 400); widgetSync(); } });

@@ -12,6 +12,7 @@ public class CBBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setWidgetData", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setWidgetImage", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "takePending", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ackPending", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "icloudStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "icloudSync", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "icloudFile", returnType: CAPPluginReturnPromise),
@@ -70,11 +71,17 @@ public class CBBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func takePending(_ call: CAPPluginCall) {
         let d = CBShared.defaults
-        let list = d?.array(forKey: "pending") as? [[String: Any]] ?? []
+        let list = CBShared.pendingOps()   // gardées jusqu'à ackPending
         let openAdd = d?.bool(forKey: "openAdd") ?? false
-        d?.removeObject(forKey: "pending")
         d?.removeObject(forKey: "openAdd")
         call.resolve(["ops": list, "openAdd": openAdd, "log": d?.array(forKey: "apLog") ?? []])
+    }
+
+    /// La page a bien enregistré ces opérations : on peut les retirer de la file d'attente.
+    @objc func ackPending(_ call: CAPPluginCall) {
+        let ids = (call.getArray("ids") ?? []).compactMap { $0 as? String }
+        CBShared.ackPending(Set(ids))
+        call.resolve()
     }
 
     private func icloudDocs() -> URL? {
